@@ -58,7 +58,8 @@ export default function AppRoutes() {
     setNavPayload(payload);
   };
 
-  if (!user) return <LoginPage />;
+  // isNewEmployee → LoginPage asks for a new password before the CRM opens
+  if (!user || user.isNewEmployee) return <LoginPage />;
 
   return (
     <div style={{ display: "flex", minHeight: "100vh", background: "var(--bg-base)" }}>
