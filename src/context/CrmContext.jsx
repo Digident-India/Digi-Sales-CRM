@@ -181,7 +181,8 @@ export function CrmProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (user) {
+    // a new employee must set a password first (LoginPage handles that)
+    if (user && !user.isNewEmployee) {
       fetchLeads();
       fetchInvoices();
       fetchDashboard();

@@ -9,6 +9,12 @@
  */
 
 import { API_ROUTES, CREDIT_NOTE_PERMISSIONS } from "./ApiRoutes";
+import {
+  friendlyErrorMessage,
+  notifySessionExpired,
+  reportServerUnreachable,
+  SERVER_ERROR_MESSAGE,
+} from "../utils/appHealth";
 
 export { CREDIT_NOTE_PERMISSIONS };
 
@@ -66,27 +72,68 @@ const _processQueue = (newToken, error) => {
   _pendingQueue = [];
 };
 
+/* ── Network helpers ───────────────────────────────────────────────── */
+/**
+ * fetch() that turns "no response" (offline, server down, CORS) into one clear message and
+ * sends cookies, so the refresh-token cookie set at login is stored and sent back.
+ */
+async function safeFetch(url, options = {}) {
+  try {
+    return await fetch(url, { credentials: "include", ...options });
+  } catch (error) {
+    reportServerUnreachable();
+    const friendly = new Error(friendlyErrorMessage(error));
+    friendly.cause = error;
+    friendly.isNetworkError = true;
+    throw friendly;
+  }
+}
+
+/** Reads the JSON body (or {}), then throws a readable Error for a failed response. */
+async function readJson(res, fallback) {
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) return data;
+  const message =
+    data.message ||
+    data.error?.message ||
+    (res.status >= 500
+      ? SERVER_ERROR_MESSAGE
+      : res.status === 403
+        ? "You do not have permission for this."
+        : fallback || `Request failed (${res.status})`);
+  const error = new Error(message);
+  error.status = res.status;
+  error.data = data;
+  throw error;
+}
+
 /* ── Silent token refresh ──────────────────────────────────────────── */
+// The backend reads the refresh token from the httpOnly "refreshToken" cookie set at login.
 async function _doRefresh() {
-  const res = await fetch(API_ROUTES.AUTH.REFRESH_TOKEN, {
+  const res = await safeFetch(API_ROUTES.AUTH.REFRESH_TOKEN, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token: getToken() }),
+    body: JSON.stringify({}),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || "Refresh failed");
-
+  const data = await readJson(res, "Refresh failed");
   const newToken = data.token || data.data?.token || data.accessToken || data.data?.accessToken;
-
   if (!newToken) throw new Error("No token in refresh response");
   saveToken(newToken);
   return newToken;
 }
 
 /* ── Emit event so CrmContext can react ────────────────────────────── */
-const _emitAuthExpired = () => window.dispatchEvent(new CustomEvent("auth:expired"));
+const _emitAuthExpired = () => {
+  notifySessionExpired();
+  window.dispatchEvent(new CustomEvent("auth:expired"));
+};
 
-/* ── Base fetch wrapper (url = a full URL from API_ROUTES) ──────────── */
+/* ── Core request wrapper ──────────────────────────────────────────── */
+/**
+ * Sends a JSON request with the auth token. On 401 it refreshes the token once (queued if a
+ * refresh is already running) and retries. Only a failed REFRESH logs the user out; any other
+ * error after the retry is just thrown to the caller.
+ */
 async function request(method, url, body = null) {
   const buildOpts = (token) => ({
     method,
@@ -97,58 +144,31 @@ async function request(method, url, body = null) {
     ...(body !== null ? { body: JSON.stringify(body) } : {}),
   });
 
-  const res = await fetch(url, buildOpts(getToken()));
+  const res = await safeFetch(url, buildOpts(getToken()));
+  if (res.status !== 401) return readJson(res);
 
-  if (res.ok) return res.json();
-
-  if (res.status !== 401) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.message || `HTTP ${res.status}`);
-  }
-
+  let newToken;
   if (_isRefreshing) {
-    return new Promise((resolve, reject) => {
-      _pendingQueue.push({
-        resolve: async (newToken) => {
-          try {
-            const retry = await fetch(url, buildOpts(newToken));
-            if (!retry.ok) {
-              const errorBody = await retry.json().catch(() => ({}));
-              reject(new Error(errorBody.message || `HTTP ${retry.status}`));
-            } else {
-              resolve(await retry.json());
-            }
-          } catch (error) {
-            reject(error);
-          }
-        },
-        reject,
-      });
-    });
-  }
-
-  _isRefreshing = true;
-  try {
-    const newToken = await _doRefresh();
-    _isRefreshing = false;
-    _processQueue(newToken, null);
-
-    const retry = await fetch(url, buildOpts(newToken));
-    if (!retry.ok) {
-      const errorBody = await retry.json().catch(() => ({}));
-      throw new Error(errorBody.message || `HTTP ${retry.status}`);
+    newToken = await new Promise((resolve, reject) => _pendingQueue.push({ resolve, reject }));
+  } else {
+    _isRefreshing = true;
+    try {
+      newToken = await _doRefresh();
+      _processQueue(newToken, null);
+    } catch (refreshErr) {
+      _processQueue(null, refreshErr);
+      clearAuth();
+      _emitAuthExpired();
+      throw new Error("Your session expired. Please log in again.");
+    } finally {
+      _isRefreshing = false;
     }
-    return retry.json();
-  } catch (refreshErr) {
-    _isRefreshing = false;
-    _processQueue(null, refreshErr);
-    clearAuth();
-    _emitAuthExpired();
-    throw refreshErr;
   }
+
+  const retry = await safeFetch(url, buildOpts(newToken));
+  return readJson(retry);
 }
 
-/* ── Generic verbs ─────────────────────────────────────────────────── */
 export const api = {
   get: (url) => request("GET", url),
   post: (url, body) => request("POST", url, body),
@@ -166,13 +186,12 @@ export const api = {
  * @returns {Promise<object>} The login response.
  */
 export async function loginEmployee(email, password) {
-  const res = await fetch(API_ROUTES.AUTH.LOGIN, {
+  const res = await safeFetch(API_ROUTES.AUTH.LOGIN, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || "Invalid credentials");
+  const data = await readJson(res, "Invalid credentials");
 
   const token = data.token || data.data?.token || data.accessToken || data.data?.accessToken;
 
@@ -193,14 +212,40 @@ export async function loginEmployee(email, password) {
  * @returns {Promise<object>}
  */
 export async function forgotPassword(email) {
-  const res = await fetch(API_ROUTES.AUTH.FORGOT_PASSWORD, {
+  const res = await safeFetch(API_ROUTES.AUTH.FORGOT_PASSWORD, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || "Request failed");
-  return data;
+  return readJson(res, "Request failed");
+}
+
+/* ── Change password (logged-in employee, e.g. first login) ───────── */
+/**
+ * Sets a new password for the logged-in employee.
+ * Backend: POST /employee/change-password  { email, password }  (needs the login token)
+ *
+ * Works both ways:
+ *   changePassword({ email, password })   or   changePassword(email, password)
+ * If no email is given, the logged-in user's email is used.
+ *
+ * @returns {Promise<object>} The backend response.
+ */
+export async function changePassword(emailOrData, maybePassword) {
+  const input =
+    typeof emailOrData === "object" && emailOrData !== null
+      ? emailOrData
+      : { email: emailOrData, password: maybePassword };
+  const email = input.email || getUser()?.email;
+  const password = input.password ?? input.newPassword;
+  if (!email) throw new Error("Could not find your email. Please log in again.");
+  if (!password) throw new Error("Please enter a new password.");
+
+  const url =
+    API_ROUTES.AUTH.CHANGE_PASSWORD ||
+    API_ROUTES.EMPLOYEE?.CHANGE_PASSWORD ||
+    API_ROUTES.AUTH.LOGIN.replace(/\/employee\/login$/, "/employee/change-password");
+  return api.post(url, { ...input, email, password });
 }
 
 /* ── Excel / CSV import (multipart) ────────────────────────────────── */
@@ -213,13 +258,12 @@ export async function forgotPassword(email) {
 export async function importExcelFile(file) {
   const formData = new FormData();
   formData.append("file", file);
-  const res = await fetch(API_ROUTES.LEADS.IMPORT_EXCEL, {
+  const res = await safeFetch(API_ROUTES.LEADS.IMPORT_EXCEL, {
     method: "POST",
     headers: { Authorization: `Bearer ${getToken()}` },
     body: formData,
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || "Import failed");
+  const data = await readJson(res, "Import failed");
   return data.data;
 }
 

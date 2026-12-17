@@ -45,6 +45,7 @@ export const API_ROUTES = {
     LOGIN: `${AUTH_BASE_URL}/employee/login`,
     REFRESH_TOKEN: `${AUTH_BASE_URL}/employee/refresh-token`,
     FORGOT_PASSWORD: `${AUTH_BASE_URL}/employee/forget-password`,
+    CHANGE_PASSWORD: `${AUTH_BASE_URL}/employee/change-password`,
   },
 
   EMPLOYEE: {
