@@ -14,6 +14,8 @@ import TouchHistory from "../components/lead/TouchHistory";
 import { InfoCell, getInitials } from "../components/lead/LeadCardParts";
 import { showError } from "../components/ui/Alert";
 import Swal from "sweetalert2";
+import { sortByFollowupPriority } from "../utils/FollowupPriority";
+import { FollowupBadge } from "../components/lead/FollowupBadge";
 
 const fmtNextDate = (date) =>
   new Date(date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "2-digit" });
@@ -37,16 +39,19 @@ export default function FollowupsPage({ onNav }) {
     }
   }
 
-  const rows = leads
-    .filter((lead) => lead.stage === "followup")
-    .filter(
-      (lead) =>
-        !search ||
-        [lead.doctorName, lead.clinicName, lead.city]
-          .join(" ")
-          .toLowerCase()
-          .includes(search.toLowerCase())
-    );
+  // Overdue → due today → WhatsApp sent (awaiting reply) → upcoming → rest
+  const rows = sortByFollowupPriority(
+    leads
+      .filter((lead) => lead.stage === "followup")
+      .filter(
+        (lead) =>
+          !search ||
+          [lead.doctorName, lead.clinicName, lead.city]
+            .join(" ")
+            .toLowerCase()
+            .includes(search.toLowerCase())
+      )
+  );
 
   return (
     <div className="fade-in">
@@ -87,6 +92,7 @@ export default function FollowupsPage({ onNav }) {
                 <div className="inq-id">
                   <div className="inq-name">{row.doctorName}</div>
                   {row.clinicName && <div className="inq-clinic">{row.clinicName}</div>}
+                  <FollowupBadge lead={row} />
                 </div>
                 <div className="inq-head-actions">
                   <button

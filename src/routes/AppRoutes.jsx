@@ -91,6 +91,7 @@ export default function AppRoutes() {
         <Header
           onAddInquiry={() => setShowAdd(true)}
           onMenuToggle={() => setSidebarOpen((prevSidebarOpen) => !prevSidebarOpen)}
+          onNav={handleNavigation}
         />
         {error && <div className="error-bar">⚠ {error}</div>}
 

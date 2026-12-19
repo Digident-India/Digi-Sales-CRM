@@ -4,10 +4,16 @@
  * Used by: pages/InquiriesPage.jsx
  */
 
-import { formatDateTime, getRemarkProgress, getInitials } from "../../utils/InquiryHelpers";
+import {
+  formatDate,
+  formatDateTime,
+  getRemarkProgress,
+  getInitials,
+} from "../../utils/InquiryHelpers";
 import { CallSummary } from "./CallSummary";
 import { WhatsappControl } from "./WhatsappControl";
 import { InfoCell } from "./InfoCell";
+import { FollowupBadge } from "./FollowupBadge";
 
 export function InquiryCard({
   lead,
@@ -26,6 +32,7 @@ export function InquiryCard({
         <div className="inq-id">
           <div className="inq-name">{lead.doctorName}</div>
           {lead.clinicName && <div className="inq-clinic">{lead.clinicName}</div>}
+          <FollowupBadge lead={lead} />
         </div>
         <div className="inq-head-actions">
           <WhatsappControl
@@ -50,6 +57,9 @@ export function InquiryCard({
         <InfoCell label="City" value={lead.city} />
         {lead.whatsapp?.sent && lead.whatsapp.sentAt && (
           <InfoCell label="WhatsApp sent" value={formatDateTime(lead.whatsapp.sentAt)} />
+        )}
+        {lead.nextFollowUpDate && (
+          <InfoCell label="Next follow-up" value={formatDate(lead.nextFollowUpDate)} />
         )}
       </div>
 

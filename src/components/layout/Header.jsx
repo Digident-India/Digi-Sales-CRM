@@ -1,13 +1,14 @@
 /**
- * Top bar of the CRM with the "Log Inquiry" button and the current user.
+ * Top bar of the CRM with search, today's follow-ups bell, theme toggle and "Log Inquiry".
  *
  * Used by: routes/AppRoutes.jsx
  */
 
 import { useState, useEffect } from "react";
 import { useCrm } from "../../context/CrmContext";
+import TodayFollowups from "../followup/TodayFollowups";
 
-export default function Header({ onAddInquiry, onMenuToggle }) {
+export default function Header({ onAddInquiry, onMenuToggle, onNav }) {
   const { search, setSearch } = useCrm();
   const today = new Date().toLocaleDateString("en-IN", {
     day: "2-digit",
@@ -94,6 +95,9 @@ export default function Header({ onAddInquiry, onMenuToggle }) {
           className="header-date"
           style={{ width: 1, height: 20, background: "var(--border)" }}
         />
+
+        {/* Today's follow-ups bell (auto-opens once a day) */}
+        <TodayFollowups onNav={onNav} />
 
         {/* Theme toggle */}
         <button
