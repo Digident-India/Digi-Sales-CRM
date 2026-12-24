@@ -342,6 +342,8 @@ export const leadsApi = {
     api.get(API_ROUTES.LEADS.AGENT_PERFORMANCE_DETAIL(employeeId, range)),
 };
 
+const MONTH_YEAR_PAGE_SIZE = 100; // the most the server returns per page
+
 /* ── Invoice API calls ─────────────────────────────────────────────── */
 export const invoiceService = {
   /* POST /invoice/manage/create */
@@ -390,24 +392,28 @@ export const invoiceService = {
      Every invoice that still owes this phone number money right now. */
   creditLookup: (phone) => api.get(API_ROUTES.INVOICE.CREDIT_LOOKUP(phone)),
 
-  /* ── Month / Year filter for Excel export ──────────────────────────
-     GET /invoice/manage/get/invoice.list.get?month=5&year=2026&limit=500
+  /* ── All invoices of a month, or of a whole year (month = null) ─────
+     GET /invoice/manage/get/sales.invoice.read?month=5&year=2026&limit=100&page=1
 
-     Used by MonthYearExcelExport component via the `fetchInvoices` prop.
-     Unwraps the response and always returns a plain Invoice[].
-     The component calls:  const invoices = await fetchInvoices(month, year)
-     and expects an array — so we extract it here.
+     Used by MonthYearExcelExport and LedgerExport via the `fetchInvoices` prop.
+     The server returns at most 100 invoices per page, so every page is fetched.
+     Always returns a plain Invoice[].
   ─────────────────────────────────────────────────────────────────── */
-  getByMonthYear: async (month, year, limit = 500) => {
-    const res = await api.get(API_ROUTES.INVOICE.BY_MONTH_YEAR(month, year, limit));
-
-    // Handle all possible backend response shapes:
-    //  Shape A → { data: { invoices: [...] } }   (paginated)
-    //  Shape B → { data: [...] }                 (flat array in data)
-    //  Shape C → { invoices: [...] }              (invoices at root)
-    //  Shape D → [...]                            (bare array)
-    const inner = res?.data ?? res;
-    return inner?.invoices ?? (Array.isArray(inner) ? inner : []);
+  getByMonthYear: async (month, year) => {
+    const invoices = [];
+    let page = 1;
+    let totalPages = 1;
+    do {
+      const res = await api.get(
+        API_ROUTES.INVOICE.LIST({ month, year, limit: MONTH_YEAR_PAGE_SIZE, page })
+      );
+      // Backend shapes: { data: { invoices, pagination } }, { data: [...] }, { invoices } or [...]
+      const inner = res?.data ?? res;
+      invoices.push(...(inner?.invoices ?? (Array.isArray(inner) ? inner : [])));
+      totalPages = Number(inner?.pagination?.totalPages) || 1;
+      page += 1;
+    } while (page <= totalPages);
+    return invoices;
   },
 
   /* GET /invoice/manage/get/sales.invoice.read?search=…&limit=…
