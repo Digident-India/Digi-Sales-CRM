@@ -105,8 +105,6 @@ export const API_ROUTES = {
     CREDIT_SETTLE: (invoiceId) => `${CRM_BASE_URL}/invoice/manage/credit-settle/${invoiceId}`,
     RECORD_RETURN: (invoiceId) => `${CRM_BASE_URL}/invoice/manage/return/${invoiceId}`,
     CREDIT_LOOKUP: (phone) => `${CRM_BASE_URL}/invoice/manage/credit-lookup/${phone}`,
-    BY_MONTH_YEAR: (month, year, limit) =>
-      `${CRM_BASE_URL}/invoice/manage/get/${INVOICE_READ}?month=${month}&year=${year}&limit=${limit}`,
     SEARCH: (search, limit) =>
       `${CRM_BASE_URL}/invoice/manage/get/${INVOICE_READ}?limit=${limit}` +
       (search ? `&search=${encodeURIComponent(search)}` : ""),

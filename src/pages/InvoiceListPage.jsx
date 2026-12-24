@@ -1,6 +1,6 @@
 /**
  * Screen "invoices": all invoices grouped by customer, with type tabs, agent filter, fuzzy search,
- * PDFs, statements and Excel export.
+ * PDFs, statements, Excel export and the monthly / yearly ledger PDF.
  *
  * Paid / Returned / Balance figures come from getInvoiceFigures() (utils/InvoiceMath.js), so the
  * list, the invoice PDF and the statement PDF always show the same numbers.
@@ -31,6 +31,7 @@ import { downloadCreditNotePdf } from "../utils/CreditNoteHelpers.js";
 import UpdateInvoiceModal from "../components/invoice/UpdateInvoiceModal.jsx";
 import CreateInvoice from "./InvoiceFormPage.jsx";
 import MonthYearExcelExport from "../components/invoice/MonthYearExcelExport.jsx";
+import LedgerExport from "../components/invoice/LedgerExport.jsx";
 import SettleInvoiceCreditModal from "../components/invoice/SettleInvoiceCreditModal.jsx";
 import RecordInvoiceReturnModal from "../components/invoice/RecordInvoiceReturnModal.jsx";
 import InvoiceDetailModal from "../components/invoice/InvoiceDetailModal.jsx";
@@ -733,6 +734,9 @@ export default function ClientsInvoicePage({ onNav }) {
 
           {/* Excel Export */}
           <MonthYearExcelExport fetchInvoices={invoiceService.getByMonthYear} />
+
+          {/* Monthly / yearly ledger PDF */}
+          <LedgerExport fetchInvoices={invoiceService.getByMonthYear} />
 
           <div style={{ width: 1, height: 28, background: "var(--border)" }} />
 

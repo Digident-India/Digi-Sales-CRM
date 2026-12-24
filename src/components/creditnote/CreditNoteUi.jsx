@@ -6,7 +6,7 @@
  *
  * Used by: components/creditnote/ApplyCreditNoteModal.jsx,
  * components/creditnote/CreateCreditNoteModal.jsx, components/creditnote/CreditNoteDetailModal.jsx,
- * components/creditnote/RefundCreditNoteModal.jsx
+ * components/creditnote/RefundCreditNoteModal.jsx, components/invoice/LedgerExport.jsx
  */
 
 import { useEffect } from "react";
