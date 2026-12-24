@@ -1787,3 +1787,161 @@ body {
   font-weight: 700;
   color: var(--orange);
 }
+
+/* ─── Follow-up priority badge + Today's follow-ups pop-up ───────── */
+.fu-badge {
+  display: inline-block;
+  margin-top: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-mid);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.fu-badge.red {
+  color: var(--red);
+  border-color: var(--red-ring);
+  background: var(--red-dim);
+}
+.fu-badge.orange {
+  color: var(--orange);
+  border-color: var(--orange-ring);
+  background: var(--orange-dim);
+}
+.fu-badge.green {
+  color: var(--green);
+  border-color: var(--green-ring);
+  background: var(--green-dim);
+}
+.tfu-bell {
+  position: relative;
+}
+.tfu-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 17px;
+  text-align: center;
+}
+.tfu-count.red {
+  background: #e11d48;
+}
+.tfu-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+.tfu-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--orange-ring);
+  border-radius: 14px;
+  width: min(96vw, 560px);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tfu-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 20px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.tfu-title {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-white);
+}
+.tfu-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.tfu-x {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 14px;
+  cursor: pointer;
+}
+.tfu-list {
+  overflow-y: auto;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tfu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: var(--bg-base);
+  border: 1px solid var(--border-dim);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+}
+.tfu-row:hover {
+  border-color: var(--orange-ring);
+}
+.tfu-row .fu-badge {
+  margin-top: 0;
+}
+.tfu-main {
+  flex: 1;
+  min-width: 0;
+}
+.tfu-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-white);
+}
+.tfu-meta {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tfu-stage {
+  font-size: 10px;
+  color: var(--text-ghost);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.tfu-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 600px) {
+  .tfu-stage {
+    display: none;
+  }
+}

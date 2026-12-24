@@ -17,6 +17,7 @@ import { showError } from "../components/ui/Alert";
 import { getRemarkProgress } from "../utils/InquiryHelpers";
 import { InquiryCard } from "../components/lead/InquiryCard";
 import { PaginationBar } from "../components/ui/PaginationBar";
+import { sortByFollowupPriority } from "../utils/FollowupPriority";
 
 const PAGE_SIZE = 50;
 
@@ -40,16 +41,19 @@ export default function InquiriesPage({ onNav }) {
   const [busyId, setBusyId] = useState(null);
   const [page, setPage] = useState(1);
 
-  const allRows = leads
-    .filter((lead) => lead.stage === "inquiry")
-    .filter(
-      (lead) =>
-        !search ||
-        [lead.doctorName, lead.clinicName, lead.city, lead.enquiry, lead.contact]
-          .join(" ")
-          .toLowerCase()
-          .includes(search.toLowerCase())
-    );
+  // Overdue → due today → WhatsApp sent (awaiting reply) → upcoming → rest
+  const allRows = sortByFollowupPriority(
+    leads
+      .filter((lead) => lead.stage === "inquiry")
+      .filter(
+        (lead) =>
+          !search ||
+          [lead.doctorName, lead.clinicName, lead.city, lead.enquiry, lead.contact]
+            .join(" ")
+            .toLowerCase()
+            .includes(search.toLowerCase())
+      )
+  );
 
   const totalPages = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
