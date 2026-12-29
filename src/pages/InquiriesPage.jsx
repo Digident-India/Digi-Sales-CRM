@@ -8,12 +8,16 @@
 
 import { useState, useEffect } from "react";
 import { useCrm } from "../context/CrmContext";
+import { leadPolicyService } from "../backend/ApiService";
+import { useLeadPolicy } from "../hooks/UseLeadPolicy";
 import ExcelModal from "../components/lead/ExcelModal";
 import WhatsappNoReplyModal from "../components/lead/WhatsappNoReplyModal";
 import FollowupModal from "../components/followup/RemarkFollowupModal";
 import MoveToFollowupModal from "../components/followup/MoveToFollowupModal";
 import FlagModal from "../components/lead/FlagModal";
-import { showError } from "../components/ui/Alert";
+import RequestContactModal from "../components/lead/RequestContactModal";
+import { showError, showToast } from "../components/ui/Alert";
+import { LEAD_FILTERS } from "../utils/LeadLock";
 import { getRemarkProgress } from "../utils/InquiryHelpers";
 import { InquiryCard } from "../components/lead/InquiryCard";
 import { PaginationBar } from "../components/ui/PaginationBar";
@@ -31,6 +35,8 @@ export default function InquiriesPage({ onNav }) {
     updateWhatsapp,
     incrementCallCount,
     addRemarkFollowup, // ← was addFollowup — this is the fix that separates Remark from pre-sale
+    isAdmin,
+    refetch,
   } = useCrm();
 
   const [showImport, setShowImport] = useState(false);
@@ -39,12 +45,20 @@ export default function InquiriesPage({ onNav }) {
   const [actionFollowupTarget, setActionFollowupTarget] = useState(null);
   const [flagTarget, setFlagTarget] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [contactTarget, setContactTarget] = useState(null); // locked lead to ask permission for
+  const [filterKey, setFilterKey] = useState("open");
+  const { policy, reload: reloadPolicy } = useLeadPolicy();
+  const settings = policy?.settings;
   const [page, setPage] = useState(1);
+
+  const inquiries = leads.filter((lead) => lead.stage === "inquiry");
+  const activeFilter = LEAD_FILTERS.find(({ key }) => key === filterKey);
+  const myWork = !isAdmin && policy?.agents[0];
 
   // Overdue → due today → WhatsApp sent (awaiting reply) → upcoming → rest
   const allRows = sortByFollowupPriority(
-    leads
-      .filter((lead) => lead.stage === "inquiry")
+    inquiries
+      .filter((lead) => activeFilter.test(lead, settings))
       .filter(
         (lead) =>
           !search ||
@@ -64,7 +78,7 @@ export default function InquiriesPage({ onNav }) {
 
   useEffect(() => {
     setPage(1);
-  }, [search]);
+  }, [search, filterKey]);
 
   // Guards a lead's WhatsApp fields against overlapping requests: a rapid
   // double-click otherwise fires two concurrent PATCHes for the same
@@ -147,6 +161,26 @@ export default function InquiriesPage({ onNav }) {
     }
   }
 
+  async function decideContact(lead, isAllowed) {
+    setBusyId(lead._id);
+    try {
+      await leadPolicyService.decide([lead._id], isAllowed);
+      showToast("success", isAllowed ? "Contact allowed" : "Request refused");
+      await Promise.all([refetch(), reloadPolicy()]);
+    } catch (error) {
+      showError(error.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function sendContactRequest(reason) {
+    await leadPolicyService.requestContact(contactTarget._id, reason);
+    setContactTarget(null);
+    showToast("success", "Request sent to the admin");
+    await refetch();
+  }
+
   const noReplyLead = leads.find((lead) => lead._id === noReplyTarget);
   const followupLead = leads.find((lead) => lead._id === followupTarget);
 
@@ -187,6 +221,25 @@ export default function InquiriesPage({ onNav }) {
         </div>
       </div>
 
+      <div className="so-tools">
+        {LEAD_FILTERS.map(({ key, label, test }) => (
+          <button
+            key={key}
+            className={`inq-chip${filterKey === key ? " orange" : ""}`}
+            onClick={() => setFilterKey(key)}
+          >
+            {label} ({inquiries.filter((lead) => test(lead, settings)).length})
+          </button>
+        ))}
+      </div>
+      {settings?.enabled && myWork && (
+        <p className="tg-note">
+          Contact about <b>{myWork.perDay} inquiries a day</b> to keep them. An inquiry without
+          contact for {settings.inactiveDays} days becomes Not interested.
+          {myWork.waiting > 0 && ` For ${myWork.waiting} more the timer has not started yet.`}
+        </p>
+      )}
+
       {loading && allRows.length === 0 ? (
         <div style={{ textAlign: "center", padding: "40px", color: "var(--text-dim)" }}>
           Loading your inquiries…
@@ -195,7 +248,9 @@ export default function InquiriesPage({ onNav }) {
         <div style={{ textAlign: "center", padding: "40px", color: "var(--text-dim)" }}>
           {search
             ? "No inquiries match your search. Try a different name, city or phone number."
-            : 'No inquiries yet. Click "Import from Excel" above to add your first leads.'}
+            : inquiries.length > 0
+              ? "No inquiries in this list."
+              : 'No inquiries yet. Click "Import from Excel" above to add your first leads.'}
         </div>
       ) : (
         <>
@@ -218,6 +273,11 @@ export default function InquiriesPage({ onNav }) {
                 onLogCall={() => setFollowupTarget(row._id)}
                 onMoveToFollowup={() => setActionFollowupTarget(row._id)}
                 onFlag={() => setFlagTarget(row._id)}
+                policy={settings}
+                isAdmin={isAdmin}
+                isBusy={busyId === row._id}
+                onRequestContact={() => setContactTarget(row)}
+                onDecideContact={(isAllowed) => decideContact(row, isAllowed)}
               />
             ))}
           </div>
@@ -254,6 +314,14 @@ export default function InquiriesPage({ onNav }) {
         <MoveToFollowupModal
           onClose={() => setActionFollowupTarget(null)}
           onConfirm={confirmActionFollowup}
+        />
+      )}
+
+      {contactTarget && (
+        <RequestContactModal
+          lead={contactTarget}
+          onClose={() => setContactTarget(null)}
+          onSend={sendContactRequest}
         />
       )}
 

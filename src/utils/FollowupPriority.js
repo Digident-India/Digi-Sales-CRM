@@ -125,7 +125,7 @@ export function sortByFollowupPriority(leads, now = new Date()) {
  * @returns {{ overdue: object[], today: object[] }}
  */
 export function getDueFollowups(leads, now = new Date()) {
-  const active = leads.filter((lead) => lead.stage !== "flag");
+  const active = leads.filter((lead) => lead.stage !== "flag" && !lead.notInterestedAt);
   const sorted = sortByFollowupPriority(active, now);
   return {
     overdue: sorted.filter((lead) => getFollowupStatus(lead, now).bucket === BUCKET.OVERDUE),

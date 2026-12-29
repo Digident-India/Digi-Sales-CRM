@@ -35,7 +35,7 @@ export const CSS = `
 .ap-stat-value { font-size:21px; font-weight:900; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ap-stat-sub { font-size:11px; color:var(--text-dim); margin-top:2px; }
 
-.ap-board { background:var(--bg-surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+.ap-board { background:var(--bg-surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; margin-bottom:16px; }
 .ap-board-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:12px 14px; border-bottom:1px solid var(--border); }
 .ap-board-title { font-size:12px; font-weight:800; color:var(--text-white); text-transform:uppercase; letter-spacing:.08em; }
 .ap-board-title span { color:var(--text-dim); font-weight:600; text-transform:none; letter-spacing:0; }

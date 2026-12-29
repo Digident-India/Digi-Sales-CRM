@@ -10,6 +10,7 @@
  *   "Paid invoices value" / "Received"
  * • An invoice only counts as paid when its payment is fully recorded.
  *   Invoices marked "Paid" with no payment entered are flagged separately.
+ * • Managers and agents are shown in separate tables, each with its own ranking
  * • Click an agent → opens their own page (charts + invoices, products, new clients)
  * • PDF + CSV export for the leaderboard and for each agent's invoices
  * • No horizontal scrolling — rows turn into cards on smaller screens
@@ -32,14 +33,13 @@ import {
   CheckCircle2,
   AlertCircle,
   AlertTriangle,
-  ChevronRight,
   Loader2,
   Info,
   IndianRupee,
 } from "lucide-react";
 import { useCrm } from "../context/CrmContext";
 import { leadsApi } from "../backend/ApiService";
-import { ROLE_LABELS } from "../constants/UserRoles";
+import { USER_ROLES } from "../constants/UserRoles";
 import { showError } from "../components/ui/Alert";
 import { downloadReportPdf, pdfMoney, pdfNum, pdfDate } from "../utils/ReportPdf";
 import { CSS } from "../constants/AgentPerformanceCss";
@@ -48,15 +48,15 @@ import {
   fmtDate,
   PRESETS,
   presetRange,
-  colorFor,
-  initials,
   downloadCsv,
+  LEADER_ALIGN,
   LEADER_HEAD,
   leaderRow,
+  splitByRole,
   csvMoney,
 } from "../utils/AgentPerformanceHelpers";
 import { Stat } from "../components/agent/Stat";
-import { Bar } from "../components/agent/Bar";
+import { PerformanceTable } from "../components/agent/PerformanceTable";
 
 /* ════════════════════════════════════════════════════════════════════════ */
 export default function AgentPerformancePage({ onNav, initial }) {
@@ -92,26 +92,35 @@ export default function AgentPerformancePage({ onNav, initial }) {
     if (presetKey !== "custom") setRange(presetRange(presetKey));
   };
 
-  const agents = useMemo(() => {
-    const list = data?.agents || [];
-    // default: active agents + anyone who did some work in this period
-    return showAll
-      ? list
-      : list.filter(
-          (agent) =>
-            agent.isActive || agent.invoices.total || agent.clients.won || agent.activity.followups
-        );
+  const { managers, agents } = useMemo(() => {
+    // default: active people + anyone who did some work in this period
+    const isShown = (person) =>
+      showAll ||
+      person.isActive ||
+      person.invoices.total ||
+      person.clients.won ||
+      person.activity.followups;
+    const groups = splitByRole(data?.agents);
+    return {
+      managers: groups.managers.filter(isShown),
+      agents: groups.agents.filter(isShown),
+    };
   }, [data, showAll]);
+  const managersTitle = managers.some(({ role }) => role < USER_ROLES.MANAGER)
+    ? "Managers & admins"
+    : "Managers";
+  const openPerson = (agent) =>
+    onNav?.("agent-performance-detail", { employeeId: agent.employeeId, agent, range, preset });
 
-  const maxReceived = Math.max(1, ...agents.map((agent) => agent.amounts.received));
   const periodText = `${fmtDate(range.from)} – ${fmtDate(range.to)}`;
 
   const exportCsv = () => {
     if (!data) return;
+    const groups = splitByRole(data.agents);
     downloadCsv(
       `agent-performance_${range.from}_to_${range.to}.csv`,
       LEADER_HEAD,
-      (data.agents || []).map((agent) => leaderRow(agent, csvMoney))
+      [...groups.managers, ...groups.agents].map((agent) => leaderRow(agent, csvMoney))
     );
   };
 
@@ -141,18 +150,16 @@ export default function AgentPerformancePage({ onNav, initial }) {
             : []),
         ],
         tables: [
-          {
-            title: "Agents",
+          { title: managersTitle, people: managers },
+          { title: "Agents", people: agents },
+        ]
+          .filter(({ people }) => people.length > 0)
+          .map(({ title, people }) => ({
+            title,
             head: LEADER_HEAD,
-            body: agents.map((agent) => leaderRow(agent, pdfNum)),
-            align: Object.fromEntries(
-              [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15].map((columnIndex) => [
-                columnIndex,
-                { halign: "right" },
-              ])
-            ),
-          },
-        ],
+            body: people.map((agent) => leaderRow(agent, pdfNum)),
+            align: LEADER_ALIGN,
+          })),
         filename: `agent-performance_${range.from}_to_${range.to}.pdf`,
       });
     } catch (error) {
@@ -330,173 +337,39 @@ export default function AgentPerformancePage({ onNav, initial }) {
         </div>
       )}
 
-      {/* ── Leaderboard ── */}
-      <div className="ap-board">
-        <div className="ap-board-head">
-          <div className="ap-board-title">
-            Agents <span>· ranked by paid invoices value · click an agent for details</span>
-          </div>
+      {/* ── Leaderboards: managers and agents separately ── */}
+      <PerformanceTable
+        title={managersTitle}
+        nameLabel="Manager"
+        people={managers}
+        isLoading={loading}
+        emptyText="No manager sales in this period"
+        onOpen={openPerson}
+        action={
           <label className="ap-check">
             <input
               type="checkbox"
               checked={showAll}
               onChange={(event) => setShowAll(event.target.checked)}
             />{" "}
-            Show inactive / agents with no work
+            Show inactive / people with no work
           </label>
-        </div>
+        }
+      />
+      <PerformanceTable
+        title="Agents"
+        nameLabel="Agent"
+        people={agents}
+        isLoading={loading}
+        emptyText="No agent data for this period"
+        onOpen={openPerson}
+      />
 
-        <div className="ap-grid ap-grid-head">
-          <div>#</div>
-          <div>Agent</div>
-          <div className="r">Clients</div>
-          <div className="r">Invoices</div>
-          <div className="r">Products sold</div>
-          <div className="r">Billed</div>
-          <div className="r">Received</div>
-          <div className="r hl">Paid invoices value</div>
-          <div className="r">Due</div>
-        </div>
-
-        {loading &&
-          Array.from({ length: 3 }).map((_, index) => <div key={index} className="ap-skel" />)}
-        {!loading && agents.length === 0 && <div className="ap-empty">No data for this period</div>}
-
-        {!loading &&
-          agents.map((agent) => {
-            const openAgent = () =>
-              onNav?.("agent-performance-detail", {
-                employeeId: agent.employeeId,
-                agent,
-                range,
-                preset,
-              });
-            const top = agent.products.top?.[0];
-            const medal = agent.rank <= 3 && agent.amounts.paidInvoicesValue > 0;
-            return (
-              <div key={agent.employeeId} className="ap-agent">
-                <div
-                  className="ap-grid ap-item"
-                  role="button"
-                  tabIndex={0}
-                  title="Open agent details"
-                  onClick={openAgent}
-                  onKeyDown={(event) => event.key === "Enter" && openAgent()}
-                >
-                  <div className="ap-rank">
-                    {medal ? ["🥇", "🥈", "🥉"][agent.rank - 1] : agent.rank}
-                  </div>
-                  <div className="ap-who">
-                    <ChevronRight size={14} />
-                    <span className="ap-av" style={{ background: colorFor(agent.name) }}>
-                      {initials(agent.name)}
-                    </span>
-                    <div className="ap-min">
-                      <div className="ap-name">
-                        {agent.name}
-                        {!agent.isActive && <span className="ap-inactive">Inactive</span>}
-                      </div>
-                      <div className="ap-sub">{ROLE_LABELS[agent.role] ?? "—"}</div>
-                    </div>
-                  </div>
-                  <div className="r">
-                    <span className="ap-lbl">Clients</span>
-                    <div
-                      className="ap-big"
-                      style={{ color: agent.clients.won ? "var(--green)" : "var(--text-dim)" }}
-                    >
-                      {agent.clients.won} new
-                    </div>
-                    <div className="ap-sub">
-                      {agent.clients.current} total
-                      {agent.clients.won > 0
-                        ? ` · ${agent.clients.converted} converted, ${agent.clients.direct} direct`
-                        : ""}
-                    </div>
-                  </div>
-                  <div className="r">
-                    <span className="ap-lbl">Invoices</span>
-                    <div className="ap-big">{agent.invoices.billable}</div>
-                    {agent.invoices.billable > 0 && (
-                      <div className="ap-sub">
-                        <span style={{ color: "#16a34a" }}>{agent.invoices.paid} paid</span> ·{" "}
-                        <span style={{ color: "#d97706" }}>{agent.invoices.partial} partial</span> ·{" "}
-                        <span style={{ color: "#2563eb" }}>{agent.invoices.unpaid} unpaid</span>
-                      </div>
-                    )}
-                    {agent.invoices.paidPaymentMissing > 0 && (
-                      <div className="ap-sub ap-amber">
-                        ⚠ {agent.invoices.paidPaymentMissing} paid, no payment
-                      </div>
-                    )}
-                  </div>
-                  <div className="r ap-min">
-                    <span className="ap-lbl">Products sold</span>
-                    <div className="ap-big">{agent.products.unitsSold} units</div>
-                    {top && (
-                      <div
-                        className="ap-sub ap-ellipsis"
-                        title={agent.products.top
-                          .map((product) => `${product.name} ×${product.units}`)
-                          .join(", ")}
-                      >
-                        Top: {top.name} ×{top.units}
-                      </div>
-                    )}
-                  </div>
-                  <div className="r">
-                    <span className="ap-lbl">Billed</span>
-                    {inr(agent.amounts.billed)}
-                  </div>
-                  <div className="r">
-                    <span className="ap-lbl">Received</span>
-                    <div className="ap-big" style={{ color: "#2563eb" }}>
-                      {inr(agent.amounts.received)}
-                    </div>
-                    <Bar pct={(agent.amounts.received / maxReceived) * 100} color="#3b82f6" />
-                    {agent.amounts.billed > 0 && (
-                      <div className="ap-sub">{agent.collectionRate}% collected</div>
-                    )}
-                  </div>
-                  <div className="r">
-                    <span className="ap-lbl">Paid invoices value</span>
-                    <div
-                      className="ap-big"
-                      style={{
-                        fontSize: 15,
-                        color: agent.amounts.paidInvoicesValue > 0 ? "#8b5cf6" : "var(--text-dim)",
-                      }}
-                    >
-                      {inr(agent.amounts.paidInvoicesValue)}
-                    </div>
-                    {agent.amounts.returned > 0 && (
-                      <div
-                        className="ap-sub ap-amber"
-                        title="Returns / refunds — keep in mind when deciding the incentive"
-                      >
-                        ↩ {inr(agent.amounts.returned)} returned
-                      </div>
-                    )}
-                  </div>
-                  <div
-                    className="r"
-                    style={{ color: agent.amounts.due > 0 ? "#dc2626" : "var(--text-dim)" }}
-                  >
-                    <span className="ap-lbl">Due</span>
-                    {agent.amounts.due > 0 ? inr(agent.amounts.due) : "—"}
-                    {agent.activity.followups > 0 && (
-                      <div className="ap-sub">{agent.activity.followups} follow-ups</div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-
+      <div className="ap-board">
         <div className="ap-note">
           <Info size={13} style={{ flexShrink: 0, marginTop: 1 }} />
           <span>
-            An invoice belongs to the agent who created it, and is counted by its invoice date.
+            An invoice belongs to the person who created it, and is counted by its invoice date.
             Draft and cancelled invoices are not counted as sales. “New clients” = clients created
             or converted in this period that are assigned to the agent now. “Paid invoices value” =
             total of invoices that are fully paid (payment recorded) — use it to decide the

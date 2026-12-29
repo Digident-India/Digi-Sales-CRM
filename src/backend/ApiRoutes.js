@@ -110,6 +110,29 @@ export const API_ROUTES = {
       (search ? `&search=${encodeURIComponent(search)}` : ""),
   },
 
+  SALES_DOCUMENT: {
+    ROOT: `${CRM_BASE_URL}/sales-document`,
+    LIST: (params) => `${CRM_BASE_URL}/sales-document${toQueryString(params)}`,
+    BY_ID: (id) => `${CRM_BASE_URL}/sales-document/${id}`,
+    CONVERT: (id) => `${CRM_BASE_URL}/sales-document/${id}/convert`,
+    CANCEL: (id) => `${CRM_BASE_URL}/sales-document/${id}/cancel`,
+  },
+
+  TARGET: {
+    ROOT: `${CRM_BASE_URL}/agent-target`,
+    BY_ID: (id) => `${CRM_BASE_URL}/agent-target/${id}`,
+    PROGRESS: (params) => `${CRM_BASE_URL}/agent-target/progress${toQueryString(params)}`,
+    OVERVIEW: (params) => `${CRM_BASE_URL}/agent-target/overview${toQueryString(params)}`,
+    PRODUCT_COSTS: `${CRM_BASE_URL}/agent-target/product-costs`,
+  },
+
+  LEAD_POLICY: {
+    ROOT: `${CRM_BASE_URL}/lead-policy`,
+    REQUESTS: `${CRM_BASE_URL}/lead-policy/requests`,
+    DECISION: `${CRM_BASE_URL}/lead-policy/decision`,
+    REQUEST_CONTACT: (leadId) => `${CRM_BASE_URL}/lead-policy/leads/${leadId}/request`,
+  },
+
   CREDIT_NOTE: {
     GET_ALL: (params) =>
       `${CRM_BASE_URL}/credit-note/manage/get/${CREDIT_NOTE_PERMISSIONS.read}${toQueryString(params)}`,

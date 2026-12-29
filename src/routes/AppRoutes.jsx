@@ -24,6 +24,9 @@ import AnalyticsPage from "../pages/AnalyticsPage";
 import ClientProfilePage from "../pages/ClientProfilePage";
 import AgentPerformancePage from "../pages/AgentPerformancePage";
 import AgentPerformanceDetailPage from "../pages/AgentPerformanceDetailPage";
+import SalesDocumentsPage from "../pages/SalesDocumentsPage";
+import TargetsPage from "../pages/TargetsPage";
+import LeadRulesPage from "../pages/LeadRulesPage";
 
 export default function AppRoutes() {
   const { user, logout, error, isAdmin } = useCrm();
@@ -41,6 +44,11 @@ export default function AppRoutes() {
   useEffect(() => {
     localStorage.setItem("crm-current-page", page);
   }, [page]);
+
+  // After a login the CRM always opens on the dashboard, not on the previous user's last page
+  useEffect(() => {
+    if (!user) setPage("analytics");
+  }, [user]);
 
   /*
    * Remember which page triggered create-invoice so we can go back there
@@ -103,6 +111,14 @@ export default function AppRoutes() {
           {page === "clients" && <ClientsPage onNav={handleNavigation} />}
           {page === "analytics" && <AnalyticsPage />}
           {page === "invoices" && <InvoiceListPage onNav={handleNavigation} />}
+          {page === "quotations" && (
+            <SalesDocumentsPage key="quotation" type="quotation" onNav={handleNavigation} />
+          )}
+          {page === "proformas" && (
+            <SalesDocumentsPage key="proforma" type="proforma" onNav={handleNavigation} />
+          )}
+          {page === "targets" && <TargetsPage />}
+          {page === "lead-rules" && isAdmin && <LeadRulesPage />}
           {page === "credit-notes" && <CreditNotesPage />}
           {page === "agents" && isAdmin && <AdminPage />}{" "}
           {/* admins only: checked here and by the backend */}

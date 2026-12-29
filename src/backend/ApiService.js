@@ -491,3 +491,40 @@ export const creditNoteService = {
       ...body,
     }),
 };
+
+/* ── Quotations and proforma invoices ──────────────────────────────── */
+export const salesDocumentService = {
+  // params: { type: "quotation" | "proforma", status, search, page, limit }
+  // → { data: { documents, counts, pagination } }
+  list: (params) => api.get(API_ROUTES.SALES_DOCUMENT.LIST(params)),
+  create: (body) => api.post(API_ROUTES.SALES_DOCUMENT.ROOT, body),
+  update: (id, body) => api.put(API_ROUTES.SALES_DOCUMENT.BY_ID(id), body),
+  // quotation → proforma, proforma → tax invoice. → { data: { type, id, number } }
+  convert: (id) => api.post(API_ROUTES.SALES_DOCUMENT.CONVERT(id), {}),
+  cancel: (id) => api.post(API_ROUTES.SALES_DOCUMENT.CANCEL(id), {}),
+};
+
+/* ── Sales targets ─────────────────────────────────────────────────── */
+export const targetService = {
+  // params: { period: "day" | "week" | "month" | "year", date: "YYYY-MM-DD", employeeId }
+  getProgress: (params) => api.get(API_ROUTES.TARGET.PROGRESS(params)),
+  // Own target only; admins cannot set targets
+  save: (body) => api.put(API_ROUTES.TARGET.ROOT, body),
+  remove: (id) => api.del(API_ROUTES.TARGET.BY_ID(id)),
+  // Admin only from here on (the backend checks)
+  getOverview: (params) => api.get(API_ROUTES.TARGET.OVERVIEW(params)),
+  getProductCosts: () => api.get(API_ROUTES.TARGET.PRODUCT_COSTS),
+  saveProductCost: (name, cost) => api.put(API_ROUTES.TARGET.PRODUCT_COSTS, { name, cost }),
+};
+
+/* ── "No contact for 30 days" rule ─────────────────────────────────── */
+export const leadPolicyService = {
+  // An admin gets every agent's workload, others only their own
+  getOverview: () => api.get(API_ROUTES.LEAD_POLICY.ROOT),
+  requestContact: (leadId, reason) =>
+    api.post(API_ROUTES.LEAD_POLICY.REQUEST_CONTACT(leadId), { reason }),
+  // Admin only from here on (the backend checks)
+  update: (body) => api.put(API_ROUTES.LEAD_POLICY.ROOT, body),
+  getRequests: () => api.get(API_ROUTES.LEAD_POLICY.REQUESTS),
+  decide: (leadIds, isAllowed) => api.post(API_ROUTES.LEAD_POLICY.DECISION, { leadIds, isAllowed }),
+};

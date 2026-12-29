@@ -1,7 +1,7 @@
 /**
  * "Ledger" button + dialog that downloads the monthly or yearly sales ledger (PDF with GST details).
  *
- * Same options and same PDF as the Ledger button on manage.digident.in.
+ * Yearly means the financial year: 1 April to 31 March.
  *
  * Used by: pages/InvoiceListPage.jsx
  */
@@ -10,7 +10,7 @@ import { useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
 import { showAlert, showError } from "../ui/Alert";
 import { CnModal, FieldLabel, GhostBtn, PrimaryBtn } from "../creditnote/CreditNoteUi.jsx";
-import { MONTH_NAMES } from "../../utils/LedgerFigures.js";
+import { MONTH_NAMES, getFinancialYear, getFinancialYearLabel } from "../../utils/LedgerFigures.js";
 import { generateLedgerPdf } from "../../utils/LedgerPdf.js";
 
 const YEARS_SHOWN = 5;
@@ -28,20 +28,36 @@ const getLedgerContents = (isYearly) => [
     label: "Ledger",
     text: "Every invoice with customer GSTIN, discount, net value, GST, gross value, paid and balance",
   },
-  ...(isYearly ? [{ label: "Months", text: "Month-wise totals for January to December" }] : []),
+  ...(isYearly ? [{ label: "Months", text: "Month-wise totals for April to March" }] : []),
   { label: "GST", text: "Rate-wise (IGST / CGST / SGST), B2B vs B2C and HSN-wise summary" },
 ];
 
+/** The server only knows calendar years, so both are loaded and cut to 1 April - 31 March. */
+const fetchFinancialYear = async (fetchInvoices, startYear) => {
+  const parts = await Promise.all([
+    fetchInvoices(null, startYear),
+    fetchInvoices(null, startYear + 1),
+  ]);
+  return parts
+    .flat()
+    .filter((invoice) => invoice && getFinancialYear(invoice.invoiceDate) === startYear);
+};
+
 export default function LedgerExport({ fetchInvoices }) {
   const currentYear = new Date().getFullYear();
+  const currentFinancialYear = getFinancialYear(new Date());
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState("monthly");
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(currentYear);
+  const [financialYear, setFinancialYear] = useState(currentFinancialYear);
   const [isGenerating, setIsGenerating] = useState(false);
 
   const isYearly = mode === "yearly";
-  const yearOptions = Array.from({ length: YEARS_SHOWN }, (_, offset) => currentYear - offset);
+  const yearOptions = Array.from({ length: YEARS_SHOWN }, (_, offset) =>
+    isYearly ? currentFinancialYear - offset : currentYear - offset
+  );
+  const financialYearPeriod = `1 April ${financialYear} - 31 March ${financialYear + 1}`;
   const monthLabel = `${MONTH_NAMES[month - 1]} ${year}`;
 
   const handleClose = () => {
@@ -51,14 +67,15 @@ export default function LedgerExport({ fetchInvoices }) {
   const handleDownload = async () => {
     setIsGenerating(true);
     try {
-      const ledgerMonth = isYearly ? null : month; // null = whole year
-      const invoices = await fetchInvoices(ledgerMonth, year);
+      const invoices = isYearly
+        ? await fetchFinancialYear(fetchInvoices, financialYear)
+        : await fetchInvoices(month, year);
       if (!invoices?.length) {
-        const period = isYearly ? `the year ${year}` : monthLabel;
+        const period = isYearly ? financialYearPeriod : monthLabel;
         showAlert("No invoices found", `No invoices found for ${period}.`, "info");
         return;
       }
-      await generateLedgerPdf(invoices, ledgerMonth, year);
+      await generateLedgerPdf(invoices, isYearly ? null : month, isYearly ? financialYear : year);
       setIsOpen(false);
     } catch (error) {
       showError(`Ledger download failed: ${error.message}`);
@@ -125,15 +142,17 @@ export default function LedgerExport({ fetchInvoices }) {
               </label>
             )}
             <label>
-              <FieldLabel>Year</FieldLabel>
+              <FieldLabel>{isYearly ? "Financial year" : "Year"}</FieldLabel>
               <select
                 className="input"
-                value={year}
-                onChange={(event) => setYear(Number(event.target.value))}
+                value={isYearly ? financialYear : year}
+                onChange={(event) =>
+                  (isYearly ? setFinancialYear : setYear)(Number(event.target.value))
+                }
               >
                 {yearOptions.map((yearOption) => (
                   <option key={yearOption} value={yearOption}>
-                    {yearOption}
+                    {isYearly ? getFinancialYearLabel(yearOption) : yearOption}
                   </option>
                 ))}
               </select>
@@ -144,7 +163,7 @@ export default function LedgerExport({ fetchInvoices }) {
             <div>
               <div className="ledger-period-label">Ledger for</div>
               <div className="ledger-period-value">
-                {isYearly ? `January - December ${year}` : monthLabel}
+                {isYearly ? financialYearPeriod : monthLabel}
               </div>
             </div>
             <span className="ledger-period-type">.pdf</span>

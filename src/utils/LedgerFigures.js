@@ -38,6 +38,27 @@ export const MONTH_SHORT = [
   "Dec",
 ];
 
+// ─── Financial year (1 April - 31 March) ──────────────────────────────────────
+const APRIL = 3; // getMonth() counts from 0
+
+/** Year in which the financial year of a date starts: 15 Feb 2027 -> 2026. */
+export const getFinancialYear = (date) => {
+  const day = new Date(date);
+  return day.getMonth() >= APRIL ? day.getFullYear() : day.getFullYear() - 1;
+};
+
+/** 2026 -> "2026-27" */
+export const getFinancialYearLabel = (startYear) =>
+  `${startYear}-${String(startYear + 1).slice(-2)}`;
+
+/** April to March, in order, with the calendar year of each month. */
+export const getFinancialYearMonths = (startYear) =>
+  MONTH_NAMES.map((_, offset) => {
+    const month = (APRIL + offset) % MONTH_NAMES.length;
+    const year = month >= APRIL ? startYear : startYear + 1;
+    return { month, label: `${MONTH_NAMES[month]} ${year}` };
+  });
+
 // Same colours as the customer statement
 export const ORA = [230, 135, 54];
 export const ORA_D = [212, 112, 42];

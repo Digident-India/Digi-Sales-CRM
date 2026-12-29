@@ -7,7 +7,7 @@
  *   spelling mistakes. Agents only see clients assigned to them.
  * • ↑ ↓ and Enter also work.
  *
- * Used by: pages/InvoiceFormPage.jsx
+ * Used by: components/salesdocument/SalesDocumentForm.jsx, pages/InvoiceFormPage.jsx
  * API: leadsApi.searchClients
  */
 
@@ -28,9 +28,17 @@ const THEME = {
   textGhost: "var(--text-ghost)",
 };
 
-export default function ClientPicker({ value, onChange, initialQuery = "", locked = false }) {
+/* hint: replaces the "only for a client" text where a client is optional (quotation, proforma);
+   the list then opens on focus instead of at once. */
+export default function ClientPicker({
+  value,
+  onChange,
+  initialQuery = "",
+  locked = false,
+  hint = "",
+}) {
   const [searchText, setSearchText] = useState(initialQuery);
-  const [open, setOpen] = useState(!value);
+  const [open, setOpen] = useState(!value && !hint);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
@@ -191,7 +199,7 @@ export default function ClientPicker({ value, onChange, initialQuery = "", locke
         />
         <input
           ref={inputRef}
-          autoFocus
+          autoFocus={!hint}
           value={searchText}
           onChange={(event) => {
             setSearchText(event.target.value);
@@ -250,8 +258,8 @@ export default function ClientPicker({ value, onChange, initialQuery = "", locke
         )}
       </div>
       <div style={{ fontSize: 10.5, color: THEME.textDim, marginTop: 6 }}>
-        Invoices can only be created for a client. Client not listed? Create it first from Client
-        Book → “+ Create Client”.
+        {hint ||
+          "Invoices can only be created for a client. Client not listed? Create it first from Client Book → “+ Create Client”."}
       </div>
 
       {open && (

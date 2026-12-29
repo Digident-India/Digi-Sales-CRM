@@ -1945,3 +1945,311 @@ body {
     display: none;
   }
 }
+
+/* ─── Quotations, proformas, targets, lead rules (shared) ────────── */
+.so-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.so-tools > .input {
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+.so-tools .inq-chip,
+.so-row-actions .inq-chip,
+.tg-actions .btn,
+.so-list .fu-badge,
+.tg-panel .fu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.so-list {
+  display: grid;
+  gap: 10px;
+}
+.so-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 14px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.so-row-main {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.so-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-white);
+}
+.so-row-title .fu-badge {
+  margin-top: 0;
+}
+.so-row-name {
+  font-size: 13px;
+  color: var(--text-light);
+}
+.so-row-meta {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.so-row-amount {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-white);
+}
+.so-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.so-empty {
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--text-dim);
+}
+.so-error {
+  margin: 10px 0;
+  padding: 10px 14px;
+  background: var(--red-dim);
+  border: 1px solid var(--red-ring);
+  border-radius: 10px;
+  color: var(--red);
+}
+.so-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.so-wide {
+  grid-column: 1 / -1;
+}
+.so-item {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-dim);
+}
+.so-item-name {
+  grid-column: span 3;
+}
+.so-item-total b {
+  display: block;
+  padding: 10px 0;
+  color: var(--text-white);
+}
+.so-item > .inq-chip {
+  justify-self: start;
+}
+.so-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 16px;
+  padding-top: 12px;
+  color: var(--text-muted);
+}
+.so-form-total {
+  margin-right: auto;
+  color: var(--text-muted);
+}
+.so-form-total b {
+  font-size: 16px;
+  color: var(--text-white);
+}
+.tg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tg-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.tg-panel {
+  padding: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.tg-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--text-dim);
+}
+.tg-panel-head h3,
+.tg-panel-head h4,
+.tg-heading {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-white);
+}
+.tg-heading {
+  margin: 24px 0 10px;
+}
+.tg-bars {
+  display: grid;
+  gap: 10px;
+}
+.tg-team .tg-bars,
+.tg-team .tg-none {
+  flex: 1 1 260px;
+}
+.tg-bar-text {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.tg-bar {
+  height: 8px;
+  overflow: hidden;
+  background: var(--bg-card);
+  border-radius: 999px;
+}
+.tg-bar > div {
+  height: 100%;
+  background: var(--orange);
+  border-radius: 999px;
+}
+.tg-bar > .is-done {
+  background: var(--green);
+}
+.tg-none,
+.tg-note {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.tg-note {
+  margin: 12px 0;
+}
+.tg-note b {
+  color: var(--text-white);
+}
+.tg-set:not(:empty) {
+  margin-top: 12px;
+}
+.tg-cards,
+.tg-glance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.tg-glance {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.tg-card {
+  min-width: 0;
+  padding: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.tg-card-label,
+.tg-card-note {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.tg-card-value {
+  margin: 4px 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-white);
+  overflow-wrap: anywhere;
+}
+.crm-table .tg-num,
+.crm-table thead th.tg-num {
+  text-align: right;
+}
+.tg-best {
+  margin: 0 0 0 8px;
+}
+.tg-form {
+  display: grid;
+  gap: 14px;
+}
+.tg-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.tg-cost {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-dim);
+}
+.lock-card {
+  margin-bottom: 10px;
+  border-color: var(--red-ring);
+}
+.lock-card .inq-avatar,
+.lock-card .inq-info {
+  opacity: 0.55;
+}
+.lock-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--red-dim);
+  border: 1px solid var(--red-ring);
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.lock-notice > div:first-child {
+  flex: 1 1 260px;
+}
+.lock-notice b {
+  color: var(--red);
+}
+.lock-request {
+  margin-top: 4px;
+  color: var(--text-white);
+}
+@media (max-width: 640px) {
+  .so-grid,
+  .so-item {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .so-item-name {
+    grid-column: 1 / -1;
+  }
+  .tg-step {
+    margin-left: 0;
+  }
+}

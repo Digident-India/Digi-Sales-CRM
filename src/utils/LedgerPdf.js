@@ -2,7 +2,7 @@
  * Builds the monthly / yearly sales ledger PDF (A4 landscape): summary cards, one row per invoice,
  * month-wise totals (yearly only) and the rate-wise, B2B / B2C and HSN-wise GST summary.
  *
- * Kept the same as manage.digident.in (Monthyearexcelexport.jsx). Change both repos together.
+ * Same figures as manage.digident.in (Monthyearexcelexport.jsx); the table layout here is newer.
  * The built-in PDF fonts have no rupee sign, so amounts print as "INR".
  *
  * Used by: components/invoice/LedgerExport.jsx
@@ -26,6 +26,8 @@ import {
   STATES,
   fmtDate,
   lastDayOf,
+  getFinancialYearLabel,
+  getFinancialYearMonths,
   sum,
   num,
   inr,
@@ -37,12 +39,27 @@ import {
   statusOf,
 } from "./LedgerFigures.js";
 
+const GRID = { lineColor: [226, 221, 216], lineWidth: 0.15 };
+const EDGE = 3; // free space at the left and right end of a table row
+
+/** Keeps the first and last column away from the table border. */
+const padEdges = ({ cell, column, table }) => {
+  if (column.index === 0) cell.styles.cellPadding = { ...toSides(cell), left: EDGE };
+  if (column.index + cell.colSpan === table.columns.length) {
+    cell.styles.cellPadding = { ...toSides(cell), right: EDGE };
+  }
+};
+const toSides = ({ styles: { cellPadding } }) =>
+  typeof cellPadding === "number"
+    ? { top: cellPadding, bottom: cellPadding, left: cellPadding, right: cellPadding }
+    : cellPadding;
+
 /**
  * Creates the ledger and downloads it.
  *
  * @param {object[]} rawInvoices Full invoices from invoiceService.getByMonthYear.
- * @param {number|null} month 1-12 for a monthly ledger, null for the whole year (Jan - Dec).
- * @param {number} year
+ * @param {number|null} month 1-12 for a monthly ledger, null for a financial year (Apr - Mar).
+ * @param {number} year Calendar year; for a financial year the year in which it starts.
  * @returns {Promise<void>}
  */
 export const generateLedgerPdf = async (rawInvoices, month, year) => {
@@ -60,9 +77,11 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
   const W = PW - 2 * M; // 269
 
   const isYearly = !month;
-  const periodLabel = isYearly ? `Year ${year}` : `${MONTH_NAMES[month - 1]} ${year}`;
+  const periodLabel = isYearly
+    ? `FY ${getFinancialYearLabel(year)}`
+    : `${MONTH_NAMES[month - 1]} ${year}`;
   const periodRange = isYearly
-    ? `01 Jan ${year} - 31 Dec ${year}`
+    ? `01 Apr ${year} - 31 Mar ${year + 1}`
     : `01 ${MONTH_SHORT[month - 1]} ${year} - ${lastDayOf(month, year)} ${MONTH_SHORT[month - 1]} ${year}`;
   const seller = invoices[0]?.seller || {};
   const sellerGstin = String(seller.gstin || "").toUpperCase();
@@ -160,8 +179,8 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
     drawFooter();
   };
 
-  const TOP_NEXT = 38; // table top on page 2+
-  const BOTTOM = 26; // keeps content clear of the footer block
+  const TOP_NEXT = 37; // table top on page 2+
+  const BOTTOM = 28; // keeps the last row clear of the footer block
 
   /* ══════════ PAGE 1 TOP ══════════ */
   decorate();
@@ -171,7 +190,7 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
   doc.rect(M, 37, 1.8, 21, "F");
   doc.setFont("helvetica", "bold").setFontSize(12.5).setTextColor(0);
   doc.text(
-    isYearly ? `Yearly Sales Ledger - ${year}` : `Monthly Sales Ledger - ${periodLabel}`,
+    isYearly ? `Yearly Sales Ledger - ${periodLabel}` : `Monthly Sales Ledger - ${periodLabel}`,
     20,
     42
   );
@@ -244,18 +263,18 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
   doc.text(notes, PW - M, cardY + cardH + 4.8, { align: "right" });
 
   /* ══════════ LEDGER TABLE ══════════ */
-  // widths sum to W (269mm) so the Grand Total row lines up
+  // widths sum to W (269mm) and fit amounts up to 99,99,99,999.99
   const colStyles = {
-    0: { cellWidth: 21, halign: "left" }, // Inv No.
+    0: { cellWidth: 20, halign: "left" }, // Inv No.
     1: { cellWidth: 22, halign: "left" }, // Date / Due
     2: { cellWidth: 70, halign: "left" }, // Customer / GSTIN
-    3: { cellWidth: 20, halign: "right" }, // Discount
+    3: { cellWidth: 19, halign: "right" }, // Discount
     4: { cellWidth: 25, halign: "right" }, // Net Value (before GST)  = summary.totalNet
-    5: { cellWidth: 22, halign: "right" }, // GST                      = summary.totalTax
-    6: { cellWidth: 26, halign: "right" }, // Gross Value (after GST)  = summary.totalPayAmount
-    7: { cellWidth: 21, halign: "right" }, // Paid
+    5: { cellWidth: 20, halign: "right" }, // GST                      = summary.totalTax
+    6: { cellWidth: 25, halign: "right" }, // Gross Value (after GST)  = summary.totalPayAmount
+    7: { cellWidth: 23, halign: "right" }, // Paid
     8: { cellWidth: 24, halign: "right" }, // Balance
-    9: { cellWidth: 18, halign: "center" }, // Status
+    9: { cellWidth: 21, halign: "center" }, // Status
   };
 
   const meta = invoices.map((inv, i) => {
@@ -295,7 +314,7 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
     ];
   });
 
-  const PAD2 = { top: 2.4, bottom: 5.8, left: 1.8, right: 1.8 }; // room for a 2nd line
+  const PAD2 = { top: 2.2, bottom: 5, left: 1.8, right: 1.8 }; // room for a 2nd line
 
   autoTable(doc, {
     startY: cardY + cardH + 8,
@@ -314,26 +333,51 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
       ],
     ],
     body,
+    // the total is part of this table, so it never moves to a page of its own
+    foot: [
+      [
+        { content: `Grand Total  (${activeInv.length} invoices)`, colSpan: 3 },
+        num(T.discount),
+        num(T.taxable),
+        num(T.tax),
+        num(T.total),
+        num(T.paid),
+        num(T.balance),
+        "",
+      ],
+    ],
+    showFoot: "lastPage",
     theme: "plain",
+    rowPageBreak: "avoid",
+    styles: GRID,
     margin: { left: M, right: M, top: TOP_NEXT, bottom: BOTTOM },
     headStyles: {
       fillColor: ORA,
       textColor: WHT,
       fontSize: 7.2,
       fontStyle: "bold",
+      valign: "middle",
+      cellPadding: { top: 2.4, bottom: 2.4, left: 1.8, right: 1.8 },
+    },
+    footStyles: {
+      fillColor: [245, 240, 235],
+      fontSize: 7.5,
+      fontStyle: "bold",
       cellPadding: { top: 3, bottom: 3, left: 1.8, right: 1.8 },
     },
-    bodyStyles: { fontSize: 7.3, textColor: TEXT, valign: "top", cellPadding: PAD2 },
+    bodyStyles: { fontSize: 7.5, textColor: TEXT, valign: "top", cellPadding: PAD2 },
     alternateRowStyles: { fillColor: [250, 246, 242] },
     columnStyles: colStyles,
     didParseCell: (d) => {
-      if (d.section === "head") {
-        d.cell.styles.halign = colStyles[d.column.index].halign;
-        return;
+      const c = d.column.index;
+      padEdges(d);
+      if (d.section !== "body") d.cell.styles.halign = colStyles[c].halign;
+      if (d.section === "foot") {
+        const footColors = { 0: ORA, 3: AMBER, 7: GREEN, 8: T.balance > 0.01 ? RED : GREEN };
+        d.cell.styles.textColor = footColors[c] || BLK;
       }
       if (d.section !== "body") return;
       const m = meta[d.row.index];
-      const c = d.column.index;
       if (c === 0) {
         d.cell.styles.fontStyle = "bold";
         d.cell.styles.textColor = ORA_D;
@@ -348,7 +392,7 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
       }
       if (c === 9) {
         d.cell.styles.fontStyle = "bold";
-        d.cell.styles.fontSize = 6.1;
+        d.cell.styles.fontSize = 6.4;
         d.cell.styles.textColor = m.color;
       }
       if (m.cancelled) d.cell.styles.textColor = MUTED;
@@ -357,11 +401,11 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
       if (d.section !== "body") return;
       const m = meta[d.row.index];
       const c = d.column.index;
-      const subY = d.cell.y + d.cell.height - 2.1;
+      const subY = d.cell.y + d.cell.height - 2;
       const subLine = (text, color, align = "left") => {
         doc
           .setFont("helvetica", "normal")
-          .setFontSize(5.9)
+          .setFontSize(6.2)
           .setTextColor(...color);
         const maxW = d.cell.width - 3.6;
         let t = doc.splitTextToSize(text, maxW)[0] || "";
@@ -372,57 +416,14 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
       if (c === 1) subLine(m.sub1, m.sub1Color);
       if (c === 2) subLine(m.sub2, m.sub2Color);
       if (c === 5) subLine(m.sub6, MUTED, "right");
-      // row divider
-      doc.setDrawColor(230, 230, 230).setLineWidth(0.2);
-      doc.line(
-        d.cell.x,
-        d.cell.y + d.cell.height,
-        d.cell.x + d.cell.width,
-        d.cell.y + d.cell.height
-      );
-    },
-    didDrawPage: decorate,
-  });
-
-  /* ── Grand total ── */
-  autoTable(doc, {
-    startY: doc.lastAutoTable.finalY + 3,
-    body: [
-      [
-        { content: `Grand Total  (${activeInv.length} invoices)`, colSpan: 3 },
-        num(T.discount),
-        num(T.taxable),
-        num(T.tax),
-        num(T.total),
-        num(T.paid),
-        num(T.balance),
-        "",
-      ],
-    ],
-    showHead: false,
-    theme: "plain",
-    margin: { left: M, right: M, top: TOP_NEXT, bottom: BOTTOM },
-    bodyStyles: {
-      fillColor: [245, 240, 235],
-      fontStyle: "bold",
-      fontSize: 7.4,
-      cellPadding: { top: 3.4, bottom: 3.4, left: 1.8, right: 1.8 },
-      overflow: "visible",
-    },
-    columnStyles: colStyles,
-    didParseCell: (d) => {
-      const c = d.column.index;
-      if (c === 0) d.cell.styles.textColor = ORA;
-      if (c === 3) d.cell.styles.textColor = AMBER;
-      if (c === 7) d.cell.styles.textColor = GREEN;
-      if (c === 8) d.cell.styles.textColor = T.balance > 0.01 ? RED : GREEN;
     },
     didDrawPage: decorate,
   });
 
   /* ══════════ MONTH-WISE SUMMARY (yearly ledger only) ══════════ */
   if (isYearly) {
-    const months = MONTH_NAMES.map(() => ({
+    const months = getFinancialYearMonths(year).map((monthOfYear) => ({
+      ...monthOfYear,
       n: 0,
       taxable: 0,
       tax: 0,
@@ -432,7 +433,8 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
     }));
     invoices.forEach((inv, i) => {
       if (!active[i] || !inv.invoiceDate) return;
-      const row = months[new Date(inv.invoiceDate).getMonth()];
+      const invoiceMonth = new Date(inv.invoiceDate).getMonth();
+      const row = months.find(({ month: rowMonth }) => rowMonth === invoiceMonth);
       const f = figs[i];
       row.n += 1;
       row.taxable += f.taxable;
@@ -442,7 +444,7 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
       row.balance += f.balance;
     });
     let my = doc.lastAutoTable.finalY + 8;
-    if (my + 40 > PH - BOTTOM) {
+    if (my + 108 > PH - BOTTOM) {
       doc.addPage();
       decorate();
       my = TOP_NEXT;
@@ -457,6 +459,7 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
     autoTable(doc, {
       startY: my + 3,
       theme: "plain",
+      styles: GRID,
       margin: { left: M, right: M, top: TOP_NEXT, bottom: BOTTOM },
       head: [
         [
@@ -469,14 +472,10 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
           "Balance",
         ],
       ],
-      body: months.map((r, i) => [
-        `${MONTH_NAMES[i]} ${year}`,
+      body: months.map((r) => [
+        r.label,
         r.n || "-",
-        num(r.taxable),
-        num(r.tax),
-        num(r.total),
-        num(r.paid),
-        num(r.balance),
+        ...[r.taxable, r.tax, r.total, r.paid, r.balance].map((x) => (r.n ? num(x) : "-")),
       ]),
       foot: [
         [
@@ -493,42 +492,33 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
       headStyles: {
         fillColor: [252, 236, 222],
         textColor: [120, 60, 20],
-        fontSize: 6.8,
+        fontSize: 7.8,
         fontStyle: "bold",
-        cellPadding: 2,
+        cellPadding: 2.1,
       },
-      bodyStyles: { fontSize: 7, textColor: TEXT, cellPadding: 2 },
+      bodyStyles: { fontSize: 8, textColor: TEXT, cellPadding: 2.1 },
       footStyles: {
         fillColor: [245, 240, 235],
         textColor: [0, 0, 0],
-        fontSize: 7,
+        fontSize: 8,
         fontStyle: "bold",
-        cellPadding: 2,
+        cellPadding: 2.1,
       },
       columnStyles: {
-        0: { fontStyle: "bold" },
-        1: { halign: "center" },
-        2: { halign: "right" },
-        3: { halign: "right" },
-        4: { halign: "right" },
-        5: { halign: "right" },
-        6: { halign: "right" },
+        0: { fontStyle: "bold", cellWidth: 41 },
+        1: { halign: "center", cellWidth: 23 },
+        2: { halign: "right", cellWidth: 41 },
+        3: { halign: "right", cellWidth: 41 },
+        4: { halign: "right", cellWidth: 41 },
+        5: { halign: "right", cellWidth: 41 },
+        6: { halign: "right", cellWidth: 41 },
       },
       didParseCell: (d) => {
         const c = d.column.index;
+        padEdges(d);
         if (d.section !== "body")
           d.cell.styles.halign = c >= 2 ? "right" : c === 1 ? "center" : "left";
         if (d.section === "body" && months[d.row.index].n === 0) d.cell.styles.textColor = MUTED;
-      },
-      didDrawCell: (d) => {
-        if (d.section !== "body") return;
-        doc.setDrawColor(232, 232, 232).setLineWidth(0.2);
-        doc.line(
-          d.cell.x,
-          d.cell.y + d.cell.height,
-          d.cell.x + d.cell.width,
-          d.cell.y + d.cell.height
-        );
       },
       didDrawPage: decorate,
     });
@@ -588,7 +578,8 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
   const hsnRows = Object.entries(hsnMap).sort(([a], [b]) => a.localeCompare(b));
 
   let y = doc.lastAutoTable.finalY + 8;
-  const need = 26 + 7 * Math.max(rateRows.length + 2, 4);
+  // keep the whole section on one page when it can fit there
+  const need = 20 + 7.2 * (Math.max(rateRows.length + 2, 4) + hsnRows.length + 2);
   if (y + need > PH - BOTTOM) {
     doc.addPage();
     decorate();
@@ -609,30 +600,25 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
 
   const small = {
     theme: "plain",
+    styles: GRID,
     headStyles: {
       fillColor: [252, 236, 222],
       textColor: [120, 60, 20],
-      fontSize: 6.8,
+      fontSize: 7.2,
       fontStyle: "bold",
-      cellPadding: 2,
+      cellPadding: { top: 2, bottom: 2, left: 1.7, right: 1.7 },
     },
-    bodyStyles: { fontSize: 7, textColor: TEXT, cellPadding: 2 },
+    bodyStyles: {
+      fontSize: 7.5,
+      textColor: TEXT,
+      cellPadding: { top: 2, bottom: 2, left: 1.7, right: 1.7 },
+    },
     footStyles: {
       fillColor: [245, 240, 235],
       textColor: [0, 0, 0],
-      fontSize: 7,
+      fontSize: 7.5,
       fontStyle: "bold",
-      cellPadding: 2,
-    },
-    didDrawCell: (d) => {
-      if (d.section !== "body") return;
-      doc.setDrawColor(232, 232, 232).setLineWidth(0.2);
-      doc.line(
-        d.cell.x,
-        d.cell.y + d.cell.height,
-        d.cell.x + d.cell.width,
-        d.cell.y + d.cell.height
-      );
+      cellPadding: { top: 2, bottom: 2, left: 1.7, right: 1.7 },
     },
     didDrawPage: decorate,
   };
@@ -641,13 +627,13 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
 
   // 1) Rate-wise
   const startPage = doc.internal.getCurrentPageInfo().pageNumber;
-  const leftW = 158;
+  const leftW = 151;
   autoTable(doc, {
     ...small,
     startY: y,
     margin: { left: M, right: PW - M - leftW, top: TOP_NEXT, bottom: BOTTOM },
     tableWidth: leftW,
-    head: [["Tax Type", "Rate", "Net Value (before GST)", "IGST", "CGST", "SGST", "Total GST"]],
+    head: [["Tax Type", "Rate", "Net Value\n(before GST)", "IGST", "CGST", "SGST", "Total GST"]],
     body: rateRows.map((r) => [
       r.type,
       `${r.rate}%`,
@@ -669,8 +655,13 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
       ],
     ],
     showFoot: "lastPage",
-    columnStyles: { 0: { fontStyle: "bold" }, 1: { halign: "center" }, ...rightCols(2, 5) },
+    columnStyles: {
+      0: { fontStyle: "bold", cellWidth: 24 },
+      1: { halign: "center", cellWidth: 13 },
+      ...rightCols(2, 5),
+    },
     didParseCell: (d) => {
+      padEdges(d);
       if (d.section !== "body" && d.column.index >= 2) d.cell.styles.halign = "right";
       if (d.section === "head" && d.column.index === 1) d.cell.styles.halign = "center";
     },
@@ -680,15 +671,15 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
   doc.setPage(startPage); // right-hand table starts on the same page as the left one
 
   // 2) Registered (B2B) vs unregistered (B2C)
-  const rightX = M + leftW + 7;
+  const rightX = M + leftW + 6;
   autoTable(doc, {
     ...small,
     startY: y,
     pageBreak: "avoid",
     margin: { left: rightX, right: M, top: TOP_NEXT, bottom: BOTTOM },
-    head: [["Customer Type", "Inv.", "Net Value", "GST", "Gross Value"]],
+    head: [["Customer Type", "Inv.", "Net Value\n(before GST)", "GST", "Gross Value\n(after GST)"]],
     body: [
-      ["Registered (with GSTIN) - B2B", reg.n, num(reg.taxable), num(reg.tax), num(reg.total)],
+      ["Registered (GSTIN) - B2B", reg.n, num(reg.taxable), num(reg.tax), num(reg.total)],
       ["Unregistered - B2C", unreg.n, num(unreg.taxable), num(unreg.tax), num(unreg.total)],
     ],
     foot: [
@@ -700,23 +691,24 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
         num(reg.total + unreg.total),
       ],
     ],
-    columnStyles: { 0: { cellWidth: 44 }, 1: { halign: "center" }, ...rightCols(2, 3) },
+    // wide enough for amounts up to 9,99,99,999.99 on one line
+    columnStyles: {
+      0: { cellWidth: 40 },
+      1: { cellWidth: 9.5, halign: "center" },
+      2: { cellWidth: 21.5, halign: "right" },
+      3: { cellWidth: 18, halign: "right" },
+      4: { cellWidth: 23, halign: "right" },
+    },
     didParseCell: (d) => {
+      padEdges(d);
       if (d.section !== "body" && d.column.index >= 2) d.cell.styles.halign = "right";
       if (d.column.index === 1) d.cell.styles.halign = "center";
     },
   });
-  // continue below whichever table ended lower
   const yRight = doc.lastAutoTable.finalY;
   const pageRight = doc.internal.getCurrentPageInfo().pageNumber;
-  if (pageLeft > pageRight) {
-    doc.setPage(pageLeft);
-    y = yLeft + 7;
-  } else if (pageRight > pageLeft) {
-    y = yRight + 7;
-  } else {
-    y = Math.max(yLeft, yRight) + 7;
-  }
+  doc.setPage(Math.max(pageLeft, pageRight));
+  y = (pageLeft >= pageRight ? yLeft : yRight) + 9;
 
   // 3) HSN-wise
   if (y + 24 > PH - BOTTOM) {
@@ -729,19 +721,20 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
   autoTable(doc, {
     ...small,
     startY: y + 2,
-    margin: { left: M, right: M, top: TOP_NEXT, bottom: BOTTOM },
+    tableWidth: leftW, // same width as the table above it
+    margin: { left: M, right: PW - M - leftW, top: TOP_NEXT, bottom: BOTTOM },
     head: [
       [
         "HSN Code",
         "GST Rate",
         "Total Qty",
-        "Net Value (before GST)",
+        "Net Value\n(before GST)",
         "GST Amount",
-        "Gross Value (after GST)",
+        "Gross Value\n(after GST)",
       ],
     ],
     body: hsnRows.map(([h, r]) => [
-      h,
+      h === "-" ? "Not entered" : h,
       [...r.rates]
         .sort((a, b) => a - b)
         .map((x) => `${x}%`)
@@ -769,6 +762,7 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
       ...rightCols(3, 3),
     },
     didParseCell: (d) => {
+      padEdges(d);
       const c = d.column.index;
       if (d.section !== "body")
         d.cell.styles.halign = c >= 3 ? "right" : c >= 1 ? "center" : "left";
@@ -777,7 +771,9 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
 
   /* ── Authorised Signatory (last page; new page if no room) ── */
   const sigY = PH - 37;
-  if (doc.lastAutoTable.finalY + 6 > sigY) {
+  const lastPage = doc.internal.getCurrentPageInfo().pageNumber;
+  // the HSN table is on the left, so only the right-hand table can be in the way
+  if (pageRight === lastPage && yRight + 12 > sigY) {
     doc.addPage();
     decorate();
   }
@@ -801,7 +797,7 @@ export const generateLedgerPdf = async (rawInvoices, month, year) => {
 
   doc.save(
     isYearly
-      ? `Digident_${year}_Yearly_Ledger.pdf`
+      ? `Digident_${getFinancialYearLabel(year)}_Yearly_Ledger.pdf`
       : `Digident_${MONTH_NAMES[month - 1]}_${year}_Ledger.pdf`
   );
 };
