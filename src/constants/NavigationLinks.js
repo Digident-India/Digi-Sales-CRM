@@ -55,8 +55,26 @@ export const NAVIGATION_LINKS = [
     ring: "var(--green-ring)",
   },
   {
-    id: "invoices",
+    id: "quotations",
     n: "6",
+    label: "Quotations",
+    badge: null,
+    accent: "#60A5FA",
+    dim: "rgba(96,165,250,.12)",
+    ring: "rgba(96,165,250,.35)",
+  },
+  {
+    id: "proformas",
+    n: "7",
+    label: "Proforma Invoices",
+    badge: null,
+    accent: "#60A5FA",
+    dim: "rgba(96,165,250,.12)",
+    ring: "rgba(96,165,250,.35)",
+  },
+  {
+    id: "invoices",
+    n: "8",
     label: "Invoices",
     badge: "invoice",
     accent: "#60A5FA",
@@ -65,12 +83,21 @@ export const NAVIGATION_LINKS = [
   },
   {
     id: "credit-notes",
-    n: "7",
+    n: "9",
     label: "Credit Notes",
     badge: null,
     accent: "#ea580c",
     dim: "rgba(234,88,12,.12)",
     ring: "rgba(234,88,12,.35)",
+  },
+  {
+    id: "targets",
+    n: "10",
+    label: "Targets",
+    badge: null,
+    accent: "#A78BFA",
+    dim: "rgba(167,139,250,.12)",
+    ring: "rgba(167,139,250,.35)",
   },
 ];
 
@@ -79,7 +106,7 @@ export const NAVIGATION_LINKS = [
 export const ADMIN_NAVIGATION_LINKS = [
   {
     id: "agents",
-    n: "8",
+    n: "11",
     label: "Agents / Admin",
     badge: null,
     accent: "#A78BFA",
@@ -88,8 +115,17 @@ export const ADMIN_NAVIGATION_LINKS = [
   },
   {
     id: "agent-performance",
-    n: "9",
+    n: "12",
     label: "Agent Performance",
+    badge: null,
+    accent: "#A78BFA",
+    dim: "rgba(167,139,250,.12)",
+    ring: "rgba(167,139,250,.35)",
+  },
+  {
+    id: "lead-rules",
+    n: "13",
+    label: "Lead Rules",
     badge: null,
     accent: "#A78BFA",
     dim: "rgba(167,139,250,.12)",

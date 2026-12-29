@@ -2,10 +2,10 @@
  * Helpers for Agent Performance: money and date text, period presets, status labels, colours and
  * the CSV export rows.
  *
- * Used by: components/agent/AgentDetail.jsx, pages/AgentPerformancePage.jsx
+ * Used by: components/agent/AgentDetail.jsx, components/agent/PerformanceTable.jsx, pages/AgentPerformancePage.jsx
  */
 
-import { ROLE_LABELS } from "../constants/UserRoles";
+import { ROLE_LABELS, USER_ROLES } from "../constants/UserRoles";
 
 /**
  * Whole-rupee text, e.g. 1234.5 -> "₹1,235".
@@ -179,7 +179,7 @@ export const downloadCsv = (filename, head, rows) => {
 /* ── export rows (shared by CSV + PDF) ── */
 export const LEADER_HEAD = [
   "#",
-  "Agent",
+  "Name",
   "Role",
   "New clients",
   "Total clients",
@@ -195,6 +195,28 @@ export const LEADER_HEAD = [
   "Returns (Rs.)",
   "Follow-ups",
 ];
+
+/** Column alignment for the PDF: everything except name and role is a number. */
+export const LEADER_ALIGN = Object.fromEntries(
+  LEADER_HEAD.map((title, index) => [
+    index,
+    { halign: title === "Name" || title === "Role" ? "left" : "right" },
+  ])
+);
+
+const rankAgain = (people) => people.map((person, index) => ({ ...person, rank: index + 1 }));
+
+/**
+ * Managers (with admins who sold something) and agents, each ranked on their own. The backend
+ * sends one list that is already sorted.
+ *
+ * @param {object[]} [people=[]]
+ * @returns {{ managers: object[], agents: object[] }}
+ */
+export const splitByRole = (people = []) => ({
+  managers: rankAgain(people.filter(({ role }) => role <= USER_ROLES.MANAGER)),
+  agents: rankAgain(people.filter(({ role }) => !(role <= USER_ROLES.MANAGER))),
+});
 
 /**
  * One leaderboard row for the CSV / PDF export (columns match LEADER_HEAD).

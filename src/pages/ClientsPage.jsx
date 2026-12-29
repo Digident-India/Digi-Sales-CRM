@@ -43,7 +43,7 @@ const FILTERS = [
 ];
 
 export default function ClientsPage({ onNav }) {
-  const { leads, invoices, search, loading, canCreateClient } = useCrm();
+  const { leads, invoices, search, loading, canCreateClient, isAdmin } = useCrm();
   const [showCreate, setShowCreate] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [sort, setSort] = useState("recent");
@@ -130,7 +130,8 @@ export default function ClientsPage({ onNav }) {
           <span className="stage-badge badge-green">Stage 3</span>
           <h2 className="page-title">Client Book</h2>
           <p className="page-sub">
-            All clients · click a client to see their details, invoices and follow-ups
+            {isAdmin ? "All clients" : "Your clients only"} · click a client to see their details,
+            invoices and follow-ups
           </p>
         </div>
         <div className="inq-header-tools">
