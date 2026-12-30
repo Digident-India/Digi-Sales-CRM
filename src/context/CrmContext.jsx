@@ -4,7 +4,7 @@
  *
  * Used by: 22 files (shared), e.g. components/client/CreateClientModal.jsx,
  * components/dashboard/AnalyticsDashboard.jsx, components/followup/FollowupModal.jsx
- * API: clearAuth, employeeApi.getAll, getToken, getUser, importExcelFile, invoiceService.getAll,
+ * API: clearAuth, employeeApi.getAll, getToken, getUser, importExcelFile, invoiceService.listAll,
  * leadsApi.convertToClient, leadsApi.create and 15 more
  */
 
@@ -69,6 +69,7 @@ export function CrmProvider({ children }) {
   const [error, setError] = useState("");
   const [user, setUserState] = useState(() => getUser());
   const [search, setSearch] = useState("");
+  const [justAddedIds, setJustAddedIds] = useState([]); // newest first; shown on top of Inquiries
   const [invoices, setInvoices] = useState([]);
   const [dashboard, setDashboard] = useState({
     inquiry: 0,
@@ -133,9 +134,8 @@ export function CrmProvider({ children }) {
   const fetchInvoices = useCallback(async () => {
     if (!getToken()) return;
     try {
-      const res = await invoiceService.getAll(1, 500);
-      const data = res?.data ?? res;
-      setInvoices(Array.isArray(data) ? data : (data?.invoices ?? []));
+      const { invoices: allInvoices } = await invoiceService.listAll();
+      setInvoices(allInvoices);
     } catch (err) {
       console.error("Invoice fetch:", err);
     }
@@ -254,7 +254,13 @@ export function CrmProvider({ children }) {
     clearBaseline();
   }, []);
 
-  const addInquiry = (data) => withRefresh(() => leadsApi.create(data));
+  const addInquiry = (data) =>
+    withRefresh(async () => {
+      const { data: lead } = await leadsApi.create(data);
+      setSearch("");
+      setJustAddedIds((ids) => [lead._id, ...ids]);
+      return lead;
+    });
   const addFollowup = (id, type, payload) =>
     withRefresh(() => leadsApi.logFollowup(id, type, payload));
   const addRemarkFollowup = (id, payload) =>
@@ -267,12 +273,8 @@ export function CrmProvider({ children }) {
   const incrementCallCount = (id) => withRefresh(() => leadsApi.incrementCall(id));
   const deleteLead = (id) => withRefresh(() => leadsApi.remove(id));
 
-  const handleImportExcel = async (file) => {
-    const result = await importExcelFile(file);
-    await triggerDistribute();
-    await fetchLeads();
-    return result;
-  };
+  // The backend decides who gets the leads: an admin's file is always divided among the agents
+  const handleImportExcel = (file, leadsFor) => withRefresh(() => importExcelFile(file, leadsFor));
 
   const pushToClient = (id, formData) =>
     withRefresh(async () => {
@@ -308,6 +310,7 @@ export function CrmProvider({ children }) {
         search,
         setSearch,
         addInquiry,
+        justAddedIds,
         pushToFollowup,
         pushToFlag,
         pushToClient,

@@ -7,11 +7,24 @@
 import { useState, useRef } from "react";
 import { useCrm } from "../../context/CrmContext";
 
+const LEADS_FOR = [
+  { value: "me", title: "Keep in my account", text: "Only you work on these leads." },
+  { value: "all", title: "Share with everyone", text: "Divided equally among all agents." },
+];
+
+const getResultText = ({ inserted, isShared, agentCount }) => {
+  if (!isShared) return `${inserted} leads are in your account.`;
+  return agentCount
+    ? `${inserted} leads were divided among ${agentCount} agents.`
+    : `${inserted} leads were saved, but could not be divided among the agents yet.`;
+};
+
 export default function ExcelModal({ onClose }) {
-  const { handleImportExcel } = useCrm();
+  const { handleImportExcel, isAdmin } = useCrm();
   const fileRef = useRef();
 
   const [file, setFile] = useState(null);
+  const [leadsFor, setLeadsFor] = useState(isAdmin ? "all" : "me");
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -41,7 +54,7 @@ export default function ExcelModal({ onClose }) {
     setBusy(true);
     setErr("");
     try {
-      const res = await handleImportExcel(file);
+      const res = await handleImportExcel(file, leadsFor);
       setResult(res);
     } catch (error) {
       setErr(error.message);
@@ -113,6 +126,28 @@ export default function ExcelModal({ onClose }) {
               style={{ display: "none" }}
               onChange={(event) => handleFile(event.target.files[0])}
             />
+
+            {isAdmin ? (
+              <p className="tg-note">These leads will be divided equally among all agents.</p>
+            ) : (
+              <fieldset className="lead-for">
+                <legend className="label">Who gets these leads?</legend>
+                {LEADS_FOR.map(({ value, title, text }) => (
+                  <label key={value} className={leadsFor === value ? "active" : undefined}>
+                    <input
+                      type="radio"
+                      name="leadsFor"
+                      checked={leadsFor === value}
+                      onChange={() => setLeadsFor(value)}
+                    />
+                    <span>
+                      <b>{title}</b>
+                      {text}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
 
             {/* Column hint */}
             <div
@@ -196,6 +231,12 @@ export default function ExcelModal({ onClose }) {
                 </div>
               ))}
             </div>
+
+            <p className="tg-note">
+              {result.inserted > 0 && `${getResultText(result)} `}
+              {result.skipped > 0 &&
+                "Skipped: the number is already in the CRM, or the name or number is missing."}
+            </p>
 
             {result.errors?.length > 0 && (
               <div

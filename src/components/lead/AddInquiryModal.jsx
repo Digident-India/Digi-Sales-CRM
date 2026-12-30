@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { useCrm } from "../../context/CrmContext";
+import { showToast } from "../ui/Alert";
 
 export default function AddInquiryModal({ onClose }) {
   const { addInquiry } = useCrm();
@@ -35,6 +36,7 @@ export default function AddInquiryModal({ onClose }) {
     try {
       // Submits raw state directly without running any validation criteria
       await addInquiry(form);
+      showToast("success", "Lead saved in your account");
       onClose();
     } catch (error) {
       setErr(error.message);

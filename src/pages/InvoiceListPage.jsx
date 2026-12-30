@@ -8,7 +8,8 @@
  * Screen key: "invoices" (see routes/AppRoutes.jsx)
  * Used by: routes/AppRoutes.jsx
  * API: creditNoteService.getAll, invoiceService.getByMonthYear,
- * invoiceService.getCustomerInvoicesById, invoiceService.getCustomers, invoiceService.list
+ * invoiceService.getCustomerInvoicesById, invoiceService.getCustomers, invoiceService.list,
+ * invoiceService.listAll
  */
 
 import { useEffect, useState, useMemo, useCallback } from "react";
@@ -135,15 +136,13 @@ export default function ClientsInvoicePage({ onNav }) {
     setInvLoading(true);
     setFetchError("");
     try {
-      const [invRes, custRes] = await Promise.all([
-        invoiceService.list({ page: 1, limit: 10000, type: typeFilter, createdBy: agentFilter }),
+      const [{ invoices: list, typeCounts: counts }, custRes] = await Promise.all([
+        invoiceService.listAll({ type: typeFilter, createdBy: agentFilter }),
         invoiceService.getCustomers(),
       ]);
-      const invData = invRes?.data ?? invRes;
       const custData = custRes?.data ?? custRes;
-      const list = Array.isArray(invData) ? invData : invData?.invoices || [];
       setInvoices([...list].sort(byDateDesc));
-      setTypeCounts(invData?.typeCounts || {});
+      setTypeCounts(counts);
       setCustomers(Array.isArray(custData) ? custData : custData?.customers || []);
 
       // Agent dropdown: built from the list without the agent filter (with the filter applied the list would shrink)

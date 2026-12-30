@@ -18,7 +18,7 @@
  *
  * Screen key: "agent-performance" (see routes/AppRoutes.jsx)
  * Used by: routes/AppRoutes.jsx
- * API: leadsApi.getAgentPerformance
+ * API: invoiceService.getOwnerList, leadsApi.getAgentPerformance
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -36,9 +36,10 @@ import {
   Loader2,
   Info,
   IndianRupee,
+  UserCheck,
 } from "lucide-react";
 import { useCrm } from "../context/CrmContext";
-import { leadsApi } from "../backend/ApiService";
+import { invoiceService, leadsApi } from "../backend/ApiService";
 import { USER_ROLES } from "../constants/UserRoles";
 import { showError } from "../components/ui/Alert";
 import { downloadReportPdf, pdfMoney, pdfNum, pdfDate } from "../utils/ReportPdf";
@@ -56,6 +57,7 @@ import {
   csvMoney,
 } from "../utils/AgentPerformanceHelpers";
 import { Stat } from "../components/agent/Stat";
+import InvoiceOwnerModal from "../components/agent/InvoiceOwnerModal";
 import { PerformanceTable } from "../components/agent/PerformanceTable";
 
 /* ════════════════════════════════════════════════════════════════════════ */
@@ -69,6 +71,8 @@ export default function AgentPerformancePage({ onNav, initial }) {
   const [error, setError] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [ownerData, setOwnerData] = useState(null); // old invoices without a creator
+  const [isOwnerOpen, setIsOwnerOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,9 +87,26 @@ export default function AgentPerformancePage({ onNav, initial }) {
     }
   }, [range]);
 
+  const loadOwners = useCallback(async () => {
+    try {
+      const res = await invoiceService.getOwnerList();
+      setOwnerData(res.data);
+    } catch (error) {
+      console.error("Invoice owners:", error); // the report itself still works
+    }
+  }, []);
+
   useEffect(() => {
     if (isAdmin) load();
   }, [isAdmin, load]);
+  useEffect(() => {
+    if (isAdmin) loadOwners();
+  }, [isAdmin, loadOwners]);
+
+  const handleOwnersSaved = () => {
+    load();
+    return loadOwners();
+  };
 
   const choosePreset = (presetKey) => {
     setPreset(presetKey);
@@ -212,6 +233,11 @@ export default function AgentPerformancePage({ onNav, initial }) {
           <button className="btn btn-ghost btn-sm" onClick={load} title="Refresh">
             <RefreshCw size={13} />
           </button>
+          {ownerData?.invoices.length > 0 && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setIsOwnerOpen(true)}>
+              <UserCheck size={13} /> Invoice names
+            </button>
+          )}
           <button className="btn btn-ghost btn-sm" onClick={exportCsv} disabled={!data}>
             <Download size={13} /> CSV
           </button>
@@ -272,6 +298,22 @@ export default function AgentPerformancePage({ onNav, initial }) {
           <button onClick={load} className="ap-link">
             Retry
           </button>
+        </div>
+      )}
+
+      {ownerData?.withoutOwner > 0 && (
+        <div className="ap-warn">
+          <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+          <span>
+            <b>
+              {ownerData.withoutOwner} old invoice{ownerData.withoutOwner > 1 ? "s have" : " has"}{" "}
+              no name, so nobody gets them counted here.
+            </b>{" "}
+            They were made before the CRM saved who creates an invoice.{" "}
+            <button className="ap-link" onClick={() => setIsOwnerOpen(true)}>
+              Choose who made them
+            </button>
+          </span>
         </div>
       )}
 
@@ -377,6 +419,14 @@ export default function AgentPerformancePage({ onNav, initial }) {
           </span>
         </div>
       </div>
+
+      {isOwnerOpen && (
+        <InvoiceOwnerModal
+          data={ownerData}
+          onClose={() => setIsOwnerOpen(false)}
+          onSaved={handleOwnersSaved}
+        />
+      )}
     </div>
   );
 }

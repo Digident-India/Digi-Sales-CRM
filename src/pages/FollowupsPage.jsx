@@ -15,6 +15,7 @@ import { InfoCell, getInitials } from "../components/lead/LeadCardParts";
 import { showError } from "../components/ui/Alert";
 import Swal from "sweetalert2";
 import { sortByFollowupPriority } from "../utils/FollowupPriority";
+import { getAddedBy } from "../utils/InquiryHelpers";
 import { FollowupBadge } from "../components/lead/FollowupBadge";
 
 const fmtNextDate = (date) =>
@@ -116,6 +117,7 @@ export default function FollowupsPage({ onNav }) {
                 <InfoCell label="Phone" value={row.contact} />
                 <InfoCell label="City" value={row.city} />
                 <InfoCell label="Agent" value={row.assignedAgent} />
+                <InfoCell label="Added by" value={getAddedBy(row)} />
                 <InfoCell
                   label="Next follow-up"
                   value={row.nextFollowUpDate ? fmtNextDate(row.nextFollowUpDate) : ""}
