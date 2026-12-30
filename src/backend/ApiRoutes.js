@@ -118,6 +118,8 @@ export const API_ROUTES = {
     CANCEL: (id) => `${CRM_BASE_URL}/sales-document/${id}/cancel`,
   },
 
+  INVOICE_OWNER: `${CRM_BASE_URL}/invoice-owner`,
+
   TARGET: {
     ROOT: `${CRM_BASE_URL}/agent-target`,
     BY_ID: (id) => `${CRM_BASE_URL}/agent-target/${id}`,

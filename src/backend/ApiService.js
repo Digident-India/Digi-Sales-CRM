@@ -255,8 +255,9 @@ export async function changePassword(emailOrData, maybePassword) {
  * @param {File} file
  * @returns {Promise<object>} Import result.
  */
-export async function importExcelFile(file) {
+export async function importExcelFile(file, leadsFor) {
   const formData = new FormData();
+  formData.append("leadsFor", leadsFor);
   formData.append("file", file);
   const res = await safeFetch(API_ROUTES.LEADS.IMPORT_EXCEL, {
     method: "POST",
@@ -342,7 +343,7 @@ export const leadsApi = {
     api.get(API_ROUTES.LEADS.AGENT_PERFORMANCE_DETAIL(employeeId, range)),
 };
 
-const MONTH_YEAR_PAGE_SIZE = 100; // the most the server returns per page
+const INVOICE_PAGE_SIZE = 100; // the most the server returns per page
 
 /* ── Invoice API calls ─────────────────────────────────────────────── */
 export const invoiceService = {
@@ -399,22 +400,31 @@ export const invoiceService = {
      The server returns at most 100 invoices per page, so every page is fetched.
      Always returns a plain Invoice[].
   ─────────────────────────────────────────────────────────────────── */
-  getByMonthYear: async (month, year) => {
+  getByMonthYear: async (month, year) => (await invoiceService.listAll({ month, year })).invoices,
+
+  /* Every page of `list` (the server returns at most 100 invoices per page).
+     filters: see `list` → { invoices, typeCounts } */
+  listAll: async (filters = {}) => {
     const invoices = [];
+    let typeCounts = {};
     let page = 1;
     let totalPages = 1;
     do {
-      const res = await api.get(
-        API_ROUTES.INVOICE.LIST({ month, year, limit: MONTH_YEAR_PAGE_SIZE, page })
-      );
+      const res = await invoiceService.list({ ...filters, limit: INVOICE_PAGE_SIZE, page });
       // Backend shapes: { data: { invoices, pagination } }, { data: [...] }, { invoices } or [...]
       const inner = res?.data ?? res;
       invoices.push(...(inner?.invoices ?? (Array.isArray(inner) ? inner : [])));
+      typeCounts = inner?.typeCounts ?? typeCounts;
       totalPages = Number(inner?.pagination?.totalPages) || 1;
       page += 1;
     } while (page <= totalPages);
-    return invoices;
+    return { invoices, typeCounts };
   },
+
+  /* Admin only: old invoices saved without a creator → { invoices, employees, withoutOwner } */
+  getOwnerList: () => api.get(API_ROUTES.INVOICE_OWNER),
+  setOwner: (invoiceIds, employeeId) =>
+    api.put(API_ROUTES.INVOICE_OWNER, { invoiceIds, employeeId }),
 
   /* GET /invoice/manage/get/sales.invoice.read?search=…&limit=…
      Used by the credit-note form to pick the invoice it is raised against. */

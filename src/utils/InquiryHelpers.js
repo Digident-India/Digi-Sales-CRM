@@ -5,6 +5,19 @@
  */
 
 /**
+ * Who added the lead. Leads saved before this was recorded only have it in their first assignment.
+ *
+ * @param {object} lead
+ * @returns {string}
+ */
+export function getAddedBy(lead) {
+  if (lead.createdByName) return lead.createdByName;
+  const first = lead.assignmentHistory?.[0];
+  if (first?.reason?.startsWith("New inquiry auto-assignment")) return first.transferredByName;
+  return lead.source === "excel" ? "Excel import" : "Not recorded";
+}
+
+/**
  * Short date text; the input itself when it is not a date; "—" when empty.
  *
  * @param {string|Date} date

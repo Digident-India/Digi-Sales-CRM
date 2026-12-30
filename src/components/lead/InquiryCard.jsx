@@ -93,6 +93,7 @@
 import {
   formatDate,
   formatDateTime,
+  getAddedBy,
   getRemarkProgress,
   getInitials,
 } from "../../utils/InquiryHelpers";
@@ -157,6 +158,8 @@ export function InquiryCard({
         <InfoCell label="Phone" value={lead.contact} />
         <InfoCell label="Email" value={lead.email} />
         <InfoCell label="City" value={lead.city} />
+        <InfoCell label="Added by" value={getAddedBy(lead)} />
+        {isAdmin && <InfoCell label="With" value={lead.assignedAgent} />}
         {lead.whatsapp?.sent && lead.whatsapp.sentAt && (
           <InfoCell label="WhatsApp sent" value={formatDateTime(lead.whatsapp.sentAt)} />
         )}

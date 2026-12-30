@@ -37,6 +37,7 @@ export default function InquiriesPage({ onNav }) {
     addRemarkFollowup, // ← was addFollowup — this is the fix that separates Remark from pre-sale
     isAdmin,
     refetch,
+    justAddedIds,
   } = useCrm();
 
   const [showImport, setShowImport] = useState(false);
@@ -55,8 +56,8 @@ export default function InquiriesPage({ onNav }) {
   const activeFilter = LEAD_FILTERS.find(({ key }) => key === filterKey);
   const myWork = !isAdmin && policy?.agents[0];
 
-  // Overdue → due today → WhatsApp sent (awaiting reply) → upcoming → rest
-  const allRows = sortByFollowupPriority(
+  // Just added → overdue → due today → WhatsApp sent (awaiting reply) → upcoming → rest
+  const sortedRows = sortByFollowupPriority(
     inquiries
       .filter((lead) => activeFilter.test(lead, settings))
       .filter(
@@ -69,6 +70,11 @@ export default function InquiriesPage({ onNav }) {
       )
   );
 
+  const allRows = [
+    ...justAddedIds.map((id) => sortedRows.find((lead) => lead._id === id)).filter(Boolean),
+    ...sortedRows.filter((lead) => !justAddedIds.includes(lead._id)),
+  ];
+
   const totalPages = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const rows = allRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
@@ -79,6 +85,11 @@ export default function InquiriesPage({ onNav }) {
   useEffect(() => {
     setPage(1);
   }, [search, filterKey]);
+
+  useEffect(() => {
+    setPage(1);
+    setFilterKey("open");
+  }, [justAddedIds]);
 
   // Guards a lead's WhatsApp fields against overlapping requests: a rapid
   // double-click otherwise fires two concurrent PATCHes for the same
