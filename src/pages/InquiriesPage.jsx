@@ -6,7 +6,7 @@
  * Used by: routes/AppRoutes.jsx
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useCrm } from "../context/CrmContext";
 import { leadPolicyService } from "../backend/ApiService";
 import { useLeadPolicy } from "../hooks/UseLeadPolicy";
@@ -17,15 +17,26 @@ import MoveToFollowupModal from "../components/followup/MoveToFollowupModal";
 import FlagModal from "../components/lead/FlagModal";
 import RequestContactModal from "../components/lead/RequestContactModal";
 import { showError, showToast } from "../components/ui/Alert";
-import { LEAD_FILTERS } from "../utils/LeadLock";
 import { getRemarkProgress } from "../utils/InquiryHelpers";
 import { InquiryCard } from "../components/lead/InquiryCard";
-import { PaginationBar } from "../components/ui/PaginationBar";
+import { InquiryList } from "../components/lead/InquiryList";
+import { TeamToday } from "../components/lead/TeamToday";
+import { TodayWork } from "../components/lead/TodayWork";
 import { sortByFollowupPriority } from "../utils/FollowupPriority";
+import { INQUIRY_TABS } from "../utils/InquiryWork";
 
-const PAGE_SIZE = 50;
+const TODAY = "today";
+const NEW = "new";
+// An agent starts with the work of today; everybody else with the new leads
+const OTHER_TABS = [...INQUIRY_TABS].sort((first) => (first.key === NEW ? -1 : 0));
 
-export default function InquiriesPage({ onNav }) {
+const matchesSearch = (lead, text) =>
+  [lead.doctorName, lead.clinicName, lead.city, lead.enquiry, lead.contact]
+    .join(" ")
+    .toLowerCase()
+    .includes(text);
+
+export default function InquiriesPage() {
   const {
     leads,
     search,
@@ -33,9 +44,12 @@ export default function InquiriesPage({ onNav }) {
     pushToFlag,
     loading,
     updateWhatsapp,
-    incrementCallCount,
     addRemarkFollowup, // ← was addFollowup — this is the fix that separates Remark from pre-sale
+    user,
     isAdmin,
+    isAgent,
+    todayWork,
+    addMoreToday,
     refetch,
     justAddedIds,
   } = useCrm();
@@ -47,48 +61,71 @@ export default function InquiriesPage({ onNav }) {
   const [flagTarget, setFlagTarget] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [contactTarget, setContactTarget] = useState(null); // locked lead to ask permission for
-  const [filterKey, setFilterKey] = useState("open");
+  const [tabKey, setTabKey] = useState(isAgent ? TODAY : NEW);
+  const [filterKey, setFilterKey] = useState("all");
+  const [agentId, setAgentId] = useState(""); // admin: only the leads of this agent
+  const [currentId, setCurrentId] = useState(null); // the lead worked on last keeps its place
   const { policy, reload: reloadPolicy } = useLeadPolicy();
   const settings = policy?.settings;
-  const [page, setPage] = useState(1);
+  const myWork = !isAdmin && !isAgent && policy?.agents[0];
 
-  const inquiries = leads.filter((lead) => lead.stage === "inquiry");
-  const activeFilter = LEAD_FILTERS.find(({ key }) => key === filterKey);
-  const myWork = !isAdmin && policy?.agents[0];
-
-  // Just added → overdue → due today → WhatsApp sent (awaiting reply) → upcoming → rest
-  const sortedRows = sortByFollowupPriority(
-    inquiries
-      .filter((lead) => activeFilter.test(lead, settings))
-      .filter(
-        (lead) =>
-          !search ||
-          [lead.doctorName, lead.clinicName, lead.city, lead.enquiry, lead.contact]
-            .join(" ")
-            .toLowerCase()
-            .includes(search.toLowerCase())
-      )
+  const inquiries = useMemo(
+    () =>
+      leads.filter(
+        (lead) => lead.stage === "inquiry" && (!agentId || lead.assignedEmployee === agentId)
+      ),
+    [leads, agentId]
+  );
+  const lists = useMemo(
+    () =>
+      Object.fromEntries(
+        INQUIRY_TABS.map((tab) => [
+          tab.key,
+          inquiries.filter((lead) => tab.test(lead, { user, isAdmin })).sort(tab.sort),
+        ])
+      ),
+    [inquiries, user, isAdmin]
   );
 
-  const allRows = [
-    ...justAddedIds.map((id) => sortedRows.find((lead) => lead._id === id)).filter(Boolean),
-    ...sortedRows.filter((lead) => !justAddedIds.includes(lead._id)),
+  const searchText = search.trim().toLowerCase();
+  const tab = INQUIRY_TABS.find(({ key }) => key === tabKey); // undefined = Today
+  const filter = tab?.filters.find(({ key }) => key === filterKey);
+  const isToday = !tab && !searchText;
+  const rows = searchText
+    ? sortByFollowupPriority(inquiries.filter((lead) => matchesSearch(lead, searchText)))
+    : (lists[tabKey] || []).filter((lead) => !filter || filter.test(lead, { settings }));
+  const currentLead = leads.find((lead) => lead._id === currentId);
+
+  const tabs = [
+    ...(isAgent
+      ? [
+          {
+            key: TODAY,
+            label: "Today",
+            count: todayWork.toCall.length + todayWork.toContact.length,
+          },
+        ]
+      : []),
+    ...(isAgent ? INQUIRY_TABS : OTHER_TABS).map(({ key, label, adminLabel }) => ({
+      key,
+      label: (isAdmin && adminLabel) || label,
+      count: lists[key].length,
+    })),
   ];
+  const total = isToday ? tabs[0].count : rows.length;
 
-  const totalPages = Math.max(1, Math.ceil(allRows.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const rows = allRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const openTab = (key) => {
+    setTabKey(key);
+    setFilterKey("all");
+    setCurrentId(null);
+  };
 
-  const goPrev = () => setPage((prevPage) => Math.max(1, prevPage - 1));
-  const goNext = () => setPage((prevPage) => Math.min(totalPages, prevPage + 1));
-
+  // A lead that was just added is on top of "Added by me"
   useEffect(() => {
-    setPage(1);
-  }, [search, filterKey]);
-
-  useEffect(() => {
-    setPage(1);
-    setFilterKey("open");
+    if (!justAddedIds.length) return;
+    setTabKey("own");
+    setFilterKey("all");
+    setCurrentId(null);
   }, [justAddedIds]);
 
   // Guards a lead's WhatsApp fields against overlapping requests: a rapid
@@ -116,6 +153,7 @@ export default function InquiriesPage({ onNav }) {
     await withWhatsappGuard(id, async () => {
       try {
         await updateWhatsapp(id, { sent: checked });
+        setCurrentId(id);
       } catch (error) {
         showError(error.message || "Couldn't update WhatsApp status");
       }
@@ -127,6 +165,7 @@ export default function InquiriesPage({ onNav }) {
       await withWhatsappGuard(id, async () => {
         try {
           await updateWhatsapp(id, { replied: true, noReply: null });
+          setCurrentId(id);
         } catch (error) {
           showError(error.message || "Couldn't update WhatsApp status");
         }
@@ -149,6 +188,7 @@ export default function InquiriesPage({ onNav }) {
   // Writes ONLY to lead.remarkFollowups — never touches preSaleFollowups.
   async function saveFollowup({ callStatus, reason, nextCallDate }) {
     await addRemarkFollowup(followupTarget, { callStatus, reason, nextCallDate });
+    setCurrentId(followupTarget);
     setFollowupTarget(null);
   }
 
@@ -156,7 +196,7 @@ export default function InquiriesPage({ onNav }) {
     try {
       await pushToFollowup(actionFollowupTarget, reason);
       setActionFollowupTarget(null);
-      onNav("followups");
+      showToast("success", "Moved to Follow-up"); // stay here, so the agent can go on
     } catch (error) {
       showError(error.message || "Couldn't move this lead to Follow-ups");
     }
@@ -166,7 +206,7 @@ export default function InquiriesPage({ onNav }) {
     try {
       await pushToFlag(flagTarget, reason);
       setFlagTarget(null);
-      onNav("flags");
+      showToast("success", "Moved to Flagged");
     } catch (error) {
       showError(error.message || "Couldn't flag this lead");
     }
@@ -191,6 +231,37 @@ export default function InquiriesPage({ onNav }) {
     showToast("success", "Request sent to the admin");
     await refetch();
   }
+
+  async function addMore() {
+    try {
+      const before = todayWork.total;
+      const plan = await addMoreToday();
+      await refetch();
+      if (plan.leadIds.length <= before) showToast("info", "There are no more new leads right now");
+    } catch (error) {
+      showError(error.message || "Couldn't add more leads");
+    }
+  }
+
+  const renderCard = (lead, isLeaving) => (
+    <InquiryCard
+      key={lead._id}
+      lead={lead}
+      isLeaving={isLeaving}
+      onNext={() => setCurrentId(null)}
+      waPending={isWhatsappPending(lead._id)}
+      onToggleSent={(checked) => toggleSent(lead._id, checked)}
+      onRepliedChange={(checked) => handleRepliedChange(lead._id, checked)}
+      onLogCall={() => setFollowupTarget(lead._id)}
+      onMoveToFollowup={() => setActionFollowupTarget(lead._id)}
+      onFlag={() => setFlagTarget(lead._id)}
+      policy={settings}
+      isAdmin={isAdmin}
+      isBusy={busyId === lead._id}
+      onRequestContact={() => setContactTarget(lead)}
+      onDecideContact={(isAllowed) => decideContact(lead, isAllowed)}
+    />
+  );
 
   const noReplyLead = leads.find((lead) => lead._id === noReplyTarget);
   const followupLead = leads.find((lead) => lead._id === followupTarget);
@@ -225,25 +296,55 @@ export default function InquiriesPage({ onNav }) {
           </button>
           <div className="page-count">
             <div className="page-count-num" style={{ color: "var(--orange)" }}>
-              {allRows.length}
+              {total}
             </div>
-            <div className="page-count-label">Total Inquiries</div>
+            <div className="page-count-label">{isToday ? "Left today" : "Inquiries"}</div>
           </div>
         </div>
       </div>
 
-      <div className="so-tools">
-        {LEAD_FILTERS.map(({ key, label, test }) => (
-          <button
-            key={key}
-            className={`inq-chip${filterKey === key ? " orange" : ""}`}
-            onClick={() => setFilterKey(key)}
-          >
-            {label} ({inquiries.filter((lead) => test(lead, settings)).length})
-          </button>
-        ))}
-      </div>
-      {settings?.enabled && myWork && (
+      {isAdmin && <TeamToday agentId={agentId} onChoose={setAgentId} />}
+
+      {searchText ? (
+        <p className="tg-note">
+          Search result from all inquiries. Clear the search box to go back to your list.
+        </p>
+      ) : (
+        <>
+          <div className="inq-tabs" role="tablist">
+            {tabs.map(({ key, label, count }) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={key === tabKey}
+                className={`inq-tab${key === tabKey ? " is-active" : ""}`}
+                onClick={() => openTab(key)}
+              >
+                {label} <span className="inq-tab-count">{count}</span>
+              </button>
+            ))}
+          </div>
+          {tab && <p className="tg-note inq-hint">{(isAdmin && tab.adminHint) || tab.hint}</p>}
+          {tab?.filters.length > 0 && (
+            <div className="so-tools">
+              {tab.filters.map(({ key, label, test }) => (
+                <button
+                  key={key}
+                  className={`inq-chip${filterKey === key ? " orange" : ""}`}
+                  aria-pressed={filterKey === key}
+                  onClick={() => {
+                    setFilterKey(key);
+                    setCurrentId(null);
+                  }}
+                >
+                  {label} ({lists[tabKey].filter((lead) => test(lead, { settings })).length})
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      {settings?.enabled && myWork && tabKey === NEW && (
         <p className="tg-note">
           Contact about <b>{myWork.perDay} inquiries a day</b> to keep them. An inquiry without
           contact for {settings.inactiveDays} days becomes Not interested.
@@ -251,56 +352,27 @@ export default function InquiriesPage({ onNav }) {
         </p>
       )}
 
-      {loading && allRows.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "40px", color: "var(--text-dim)" }}>
-          Loading your inquiries…
-        </div>
-      ) : allRows.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "40px", color: "var(--text-dim)" }}>
-          {search
-            ? "No inquiries match your search. Try a different name, city or phone number."
-            : inquiries.length > 0
-              ? "No inquiries in this list."
-              : 'No inquiries yet. Click "Import from Excel" above to add your first leads.'}
-        </div>
+      {loading && leads.length === 0 ? (
+        <div className="so-empty">Loading your inquiries…</div>
+      ) : isToday ? (
+        <TodayWork
+          work={todayWork}
+          currentLead={currentLead}
+          renderCard={renderCard}
+          onMore={addMore}
+        />
       ) : (
-        <>
-          <PaginationBar
-            page={safePage}
-            totalPages={totalPages}
-            totalCount={allRows.length}
-            onPrev={goPrev}
-            onNext={goNext}
-          />
-
-          <div className="inq-list">
-            {rows.map((row) => (
-              <InquiryCard
-                key={row._id}
-                lead={row}
-                waPending={isWhatsappPending(row._id)}
-                onToggleSent={(checked) => toggleSent(row._id, checked)}
-                onRepliedChange={(checked) => handleRepliedChange(row._id, checked)}
-                onLogCall={() => setFollowupTarget(row._id)}
-                onMoveToFollowup={() => setActionFollowupTarget(row._id)}
-                onFlag={() => setFlagTarget(row._id)}
-                policy={settings}
-                isAdmin={isAdmin}
-                isBusy={busyId === row._id}
-                onRequestContact={() => setContactTarget(row)}
-                onDecideContact={(isAllowed) => decideContact(row, isAllowed)}
-              />
-            ))}
-          </div>
-
-          <PaginationBar
-            page={safePage}
-            totalPages={totalPages}
-            totalCount={allRows.length}
-            onPrev={goPrev}
-            onNext={goNext}
-          />
-        </>
+        <InquiryList
+          key={`${tabKey}/${filterKey}/${agentId}/${searchText}`}
+          leads={rows}
+          currentLead={currentLead}
+          renderCard={renderCard}
+          emptyText={
+            searchText
+              ? "No inquiries match your search. Try a different name, city or phone number."
+              : "No inquiries in this list."
+          }
+        />
       )}
 
       {showImport && <ExcelModal onClose={() => setShowImport(false)} />}

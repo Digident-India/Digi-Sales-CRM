@@ -132,6 +132,9 @@ export const API_ROUTES = {
     ROOT: `${CRM_BASE_URL}/lead-policy`,
     REQUESTS: `${CRM_BASE_URL}/lead-policy/requests`,
     DECISION: `${CRM_BASE_URL}/lead-policy/decision`,
+    TODAY: `${CRM_BASE_URL}/lead-policy/today`,
+    MORE_TODAY: `${CRM_BASE_URL}/lead-policy/today/more`,
+    TEAM_TODAY: `${CRM_BASE_URL}/lead-policy/team-today`,
     REQUEST_CONTACT: (leadId) => `${CRM_BASE_URL}/lead-policy/leads/${leadId}/request`,
   },
 

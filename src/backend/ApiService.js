@@ -531,6 +531,10 @@ export const targetService = {
 export const leadPolicyService = {
   // An admin gets every agent's workload, others only their own
   getOverview: () => api.get(API_ROUTES.LEAD_POLICY.ROOT),
+  // { day, target, leadIds } for an agent, null for everyone else
+  getToday: () => api.get(API_ROUTES.LEAD_POLICY.TODAY),
+  addMoreToday: () => api.post(API_ROUTES.LEAD_POLICY.MORE_TODAY),
+  getTeamToday: () => api.get(API_ROUTES.LEAD_POLICY.TEAM_TODAY),
   requestContact: (leadId, reason) =>
     api.post(API_ROUTES.LEAD_POLICY.REQUEST_CONTACT(leadId), { reason }),
   // Admin only from here on (the backend checks)

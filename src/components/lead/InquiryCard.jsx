@@ -118,11 +118,23 @@ export function InquiryCard({
   isBusy,
   onRequestContact,
   onDecideContact,
+  isLeaving,
+  onNext,
 }) {
   const progress = getRemarkProgress(lead);
   const isLocked = isLeadLocked(lead);
   return (
-    <div className={`inq-card${isLocked ? " lock-card" : ""}`}>
+    <div className={`inq-card${isLocked ? " lock-card" : ""}${isLeaving ? " is-leaving" : ""}`}>
+      {isLeaving && (
+        <div className="inq-current">
+          <span>
+            <b>✓ Saved.</b> This lead stays here until you work on the next one.
+          </span>
+          <button className="btn btn-sm inq-next" onClick={onNext}>
+            Next lead →
+          </button>
+        </div>
+      )}
       <div className="inq-head">
         <div className="inq-avatar">{getInitials(lead.doctorName)}</div>
         <div className="inq-id">

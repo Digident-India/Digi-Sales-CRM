@@ -4,7 +4,7 @@
  * Used by: components/lead/CallSummary.jsx
  */
 
-import { formatDate } from "../../utils/InquiryHelpers";
+import { formatDate, formatDateTime } from "../../utils/InquiryHelpers";
 
 // One logged call: dot, agent, status pill, reason, and "R1.2 · next date" beneath.
 export function CallEntry({ entry, trailing }) {
@@ -25,7 +25,9 @@ export function CallEntry({ entry, trailing }) {
         {trailing}
       </div>
       <div className="inq-call-meta">
-        R{entry.round}.{entry.touchNumber} · next {formatDate(entry.nextCallDate)}
+        R{entry.round}.{entry.touchNumber}
+        {entry.loggedAt && ` · ${formatDateTime(entry.loggedAt)}`} · next{" "}
+        {formatDate(entry.nextCallDate)}
       </div>
     </div>
   );

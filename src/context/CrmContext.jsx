@@ -8,17 +8,28 @@
  * leadsApi.convertToClient, leadsApi.create and 15 more
  */
 
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import {
   leadsApi,
   employeeApi,
   invoiceService,
+  leadPolicyService,
   importExcelFile,
   clearAuth,
   getToken,
   getUser,
 } from "../backend/ApiService";
 import { triggerDistribute, triggerRebalance } from "../utils/AutoAssignTriggers";
+import { dayKey } from "../utils/FollowupPriority";
+import { getTodayWork } from "../utils/InquiryWork";
 
 const CrmContext = createContext(null);
 /**
@@ -70,6 +81,7 @@ export function CrmProvider({ children }) {
   const [user, setUserState] = useState(() => getUser());
   const [search, setSearch] = useState("");
   const [justAddedIds, setJustAddedIds] = useState([]); // newest first; shown on top of Inquiries
+  const [dayPlan, setDayPlan] = useState(null); // an agent's new leads for today
   const [invoices, setInvoices] = useState([]);
   const [dashboard, setDashboard] = useState({
     inquiry: 0,
@@ -80,6 +92,7 @@ export function CrmProvider({ children }) {
   });
 
   const isAdmin = user?.role === 0 || user?.role === 1;
+  const isAgent = user?.role === AGENT_ROLE;
   // Super Admin / Admin / Manager can create clients directly
   const canCreateClient = [0, 1, 2].includes(user?.role);
 
@@ -130,6 +143,21 @@ export function CrmProvider({ children }) {
       setLoading(false);
     }
   }, []);
+
+  const fetchDayPlan = useCallback(async () => {
+    if (!getToken() || !isAgent) return;
+    try {
+      setDayPlan((await leadPolicyService.getToday()).data);
+    } catch (err) {
+      console.error("Today's list:", err);
+    }
+  }, [isAgent]);
+
+  const addMoreToday = async () => {
+    const { data } = await leadPolicyService.addMoreToday();
+    setDayPlan(data);
+    return data;
+  };
 
   const fetchInvoices = useCallback(async () => {
     if (!getToken()) return;
@@ -186,8 +214,24 @@ export function CrmProvider({ children }) {
       fetchLeads();
       fetchInvoices();
       fetchDashboard();
+      fetchDayPlan();
     }
-  }, [user, fetchLeads, fetchInvoices, fetchDashboard]);
+  }, [user, fetchLeads, fetchInvoices, fetchDashboard, fetchDayPlan]);
+
+  // The CRM was left open overnight: get the new day's list when the agent comes back to it
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.hidden || !dayPlan || dayPlan.day === dayKey()) return;
+      fetchLeads();
+      fetchDayPlan();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [dayPlan, fetchLeads, fetchDayPlan]);
 
   const handleActionError = useCallback((error) => {
     if (error.isAuthError) {
@@ -219,6 +263,34 @@ export function CrmProvider({ children }) {
     [fetchLeads, fetchDashboard, handleActionError]
   );
 
+  // For the clicks an agent makes all day: puts the answer into the list instead of loading
+  // thousands of leads again after every message and call.
+  const withLeadUpdate = useCallback(
+    async (id, callback) => {
+      try {
+        const response = await callback();
+        const contactedAt = new Date().toISOString();
+        setLeads((list) =>
+          list.map((lead) =>
+            lead._id === id
+              ? {
+                  ...lead,
+                  ...response.data,
+                  lastTouchedAt: contactedAt,
+                  activeSince: lead.activeSince ?? contactedAt,
+                }
+              : lead
+          )
+        );
+        return response;
+      } catch (error) {
+        handleActionError(error);
+        throw error;
+      }
+    },
+    [handleActionError]
+  );
+
   const withAdminRefresh = useCallback(
     async (callback) => {
       setLoading(true);
@@ -247,6 +319,7 @@ export function CrmProvider({ children }) {
     setLeads([]);
     setInvoices([]);
     setEmployees([]);
+    setDayPlan(null);
     setUserState(null);
     setError("");
     knownAgentIdsRef.current = null;
@@ -264,12 +337,13 @@ export function CrmProvider({ children }) {
   const addFollowup = (id, type, payload) =>
     withRefresh(() => leadsApi.logFollowup(id, type, payload));
   const addRemarkFollowup = (id, payload) =>
-    withRefresh(() => leadsApi.logRemarkFollowup(id, payload));
+    withLeadUpdate(id, () => leadsApi.logRemarkFollowup(id, payload));
   const addOrder = (id, payload) => withRefresh(() => leadsApi.logOrder(id, payload));
   const pushToFollowup = (id, reason = "") =>
     withRefresh(() => leadsApi.moveToFollowup(id, reason));
   const pushToFlag = (id, reason) => withRefresh(() => leadsApi.flagLead(id, reason));
-  const updateWhatsapp = (id, patch) => withRefresh(() => leadsApi.updateWhatsapp(id, patch));
+  const updateWhatsapp = (id, patch) =>
+    withLeadUpdate(id, () => leadsApi.updateWhatsapp(id, patch));
   const incrementCallCount = (id) => withRefresh(() => leadsApi.incrementCall(id));
   const deleteLead = (id) => withRefresh(() => leadsApi.remove(id));
 
@@ -289,8 +363,13 @@ export function CrmProvider({ children }) {
       return res?.data ?? res;
     });
 
+  const todayWork = useMemo(() => getTodayWork(leads, dayPlan), [leads, dayPlan]);
+
   const counts = {
-    inquiry: leads.filter((lead) => lead.stage === "inquiry").length,
+    // an agent sees what is left for today, not the thousands that wait
+    inquiry: isAgent
+      ? todayWork.toCall.length + todayWork.toContact.length
+      : leads.filter((lead) => lead.stage === "inquiry").length,
     followup: leads.filter((lead) => lead.stage === "followup").length,
     client: leads.filter((lead) => lead.stage === "client").length,
     flag: leads.filter((lead) => lead.stage === "flag").length,
@@ -305,6 +384,9 @@ export function CrmProvider({ children }) {
         error,
         user,
         isAdmin,
+        isAgent,
+        todayWork,
+        addMoreToday,
         canCreateClient,
         setUser,
         search,
