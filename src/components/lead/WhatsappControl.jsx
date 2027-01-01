@@ -35,7 +35,7 @@ export function WhatsappControl({ lead, pending, onToggleSent, onRepliedChange }
             : "Click once the doctor has replied"
         }
       >
-        ✓ Sent Message
+        {whatsappNumber.replied ? "✓ Replied" : "✓ Sent Message"}
       </button>
       {!whatsappNumber.replied && (
         <button

@@ -18,6 +18,7 @@ export function LeadRuleForm({ settings, onSaved }) {
     enabled: settings.enabled,
     inactiveDays: String(settings.inactiveDays),
     activeLimit: String(settings.activeLimit),
+    dailyTarget: String(settings.dailyTarget),
   });
   const [isSaving, setIsSaving] = useState(false);
   const workingDays = Math.max(
@@ -35,6 +36,7 @@ export function LeadRuleForm({ settings, onSaved }) {
         enabled: values.enabled,
         inactiveDays: Number(values.inactiveDays),
         activeLimit: Number(values.activeLimit),
+        dailyTarget: Number(values.dailyTarget),
       });
       onSaved(response.data);
       showToast("success", "Lead rule saved");
@@ -78,7 +80,24 @@ export function LeadRuleForm({ settings, onSaved }) {
             onChange={(event) => setField("activeLimit", event.target.value)}
           />
         </label>
+        <label>
+          <FieldLabel>New leads per agent per day</FieldLabel>
+          <input
+            className="input"
+            type="number"
+            min="5"
+            max="300"
+            value={values.dailyTarget}
+            onChange={(event) => setField("dailyTarget", event.target.value)}
+          />
+        </label>
       </div>
+      {values.enabled && Number(values.dailyTarget) < perDay && (
+        <p className="tg-note rule-warning">
+          {values.dailyTarget} new leads a day are too few for this rule: some leads would become
+          Not interested before the agent sees them. Use at least {perDay}.
+        </p>
+      )}
       <p className="tg-note">
         With these numbers each agent has to contact about <b>{perDay} inquiries a day</b> (
         {workingDays} working days). The timer of all other inquiries starts later, when a place

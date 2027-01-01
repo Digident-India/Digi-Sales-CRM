@@ -1,5 +1,6 @@
 /**
- * State of the "no contact for 30 days" rule for one inquiry, and the filters of the Inquiries page.
+ * State of the "no contact for 30 days" rule for one inquiry, used by the
+ * Inquiries page and its cards.
  * The rule itself runs in the backend (services/leadPolicy.service.js); this only reads its result.
  *
  * Used by: pages/InquiriesPage.jsx, components/lead/InquiryCard.jsx, components/lead/LeadTimer.jsx,
@@ -43,16 +44,3 @@ export const getDaysLeft = (lead, settings, now = Date.now()) => {
   );
   return Math.max(0, Math.ceil((lastContact + settings.inactiveDays * DAY_MS - now) / DAY_MS));
 };
-
-export const LEAD_FILTERS = [
-  { key: "open", label: "Open", test: (lead) => !isLeadLocked(lead) },
-  {
-    key: "expiring",
-    label: "Contact soon",
-    test: (lead, settings) => {
-      const daysLeft = getDaysLeft(lead, settings);
-      return daysLeft !== null && daysLeft <= EXPIRING_SOON_DAYS;
-    },
-  },
-  { key: "locked", label: "Not interested", test: isLeadLocked },
-];
